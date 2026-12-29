@@ -1,3 +1,5 @@
+> **⚠️ OUTDATED DRAFT — DO NOT SUBMIT.** Superseded by `docs/devlensx_final_submission_lnns.tex`.
+
 # DevLensX — Research Paper & Thesis Specification Framework
 
 **Title:** DevLensX: An Evidence-Verified Software Engineering Intelligence Platform  

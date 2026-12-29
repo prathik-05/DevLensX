@@ -311,7 +311,7 @@ Generative AI tools were used to assist with drafting and language editing of th
 11. Feng, X., Jin, G., Chen, Z., Liu, C., Salihoğlu, S.: Kùzu graph database management system. In: Conference on Innovative Data Systems Research (CIDR) (2023)
 12. Johnson, D.B.: Finding all the elementary circuits of a directed graph. SIAM J. Comput. 4(1), 77–84 (1975)
 13. Le-Anh, M., Nguyen, H., Tran, K.A., Le Hai, N., Ngo Van, L., Bui, N.D.Q., Le, B.: Do not treat code as natural language: implications for repository-level code generation and beyond. arXiv preprint arXiv:2602.11671 (accepted at FSE 2026)
-14. Liu, Z., Jiang, Z., Ye, Z., Wang, H., Liu, J., Ren, X.: Effective and efficient context retrieval via partial dependency graph for repository-level code generation. In: IEEE/ACM International Conference on Automated Software Engineering (ASE) (2026)
+14. Liu, Z., Jiang, Z., Ye, Z., Wang, H., Liu, J., Ren, X.: Effective and efficient context retrieval via partial dependency graph for repository-level code generation. arXiv preprint arXiv:2608.01927 (accepted at IEEE/ACM ASE 2026)
 15. Zhang, Y., Zhao, X., Wang, Z.Z., Yang, C., Wei, J., Wu, T.: cAST: Enhancing code retrieval-augmented generation with structural chunking via abstract syntax tree. In: Findings of the Association for Computational Linguistics: EMNLP 2025 (2025)
 16. Arafat, J.: Citation-grounded code comprehension: preventing LLM hallucination through hybrid retrieval and graph-augmented context. arXiv preprint arXiv:2512.12117 (2025)
 17. Athale, M., Vaddina, V.: Knowledge graph based repository-level code generation. In: International Workshop on Large Language Models for Code (LLM4Code), arXiv:2505.14394 (2025)

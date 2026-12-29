@@ -120,6 +120,7 @@ class KuzuGraphStore:
             self.conn.execute("CREATE REL TABLE DEPENDS_ON(FROM Class TO Class)")
             self.conn.execute("CREATE REL TABLE EXTENDS(FROM Class TO Class)")
             self.conn.execute("CREATE REL TABLE IMPLEMENTS(FROM Class TO Class)")
+            self.conn.execute("CREATE REL TABLE INJECTS(FROM Class TO Class)")
         except Exception:
             pass  # Schema already exists in catalog
 
@@ -140,6 +141,10 @@ class KuzuGraphStore:
         _implements_query = """
             MATCH (a:Class {qname: $src}), (b:Class {qname: $tgt})
             CREATE (a)-[:IMPLEMENTS]->(b)
+        """
+        _injects_query = """
+            MATCH (a:Class {qname: $src}), (b:Class {qname: $tgt})
+            CREATE (a)-[:INJECTS]->(b)
         """
 
         # 3. Fast Node Insertion using single execute (Deduplicated by qname)
@@ -170,7 +175,7 @@ class KuzuGraphStore:
 
         # 4. Import-assisted resolution helper
         edge_stats = {
-            "DEPENDS_ON": 0, "EXTENDS": 0, "IMPLEMENTS": 0,
+            "DEPENDS_ON": 0, "EXTENDS": 0, "IMPLEMENTS": 0, "INJECTS": 0,
             "resolved_via_package": 0, "resolved_via_import": 0,
             "resolved_via_unique_simple": 0, "skipped_unresolved": 0
         }
@@ -220,6 +225,7 @@ class KuzuGraphStore:
             "EXTENDS": (_extends_query, "EXTENDS"),
             "INHERITS": (_extends_query, "EXTENDS"),
             "IMPLEMENTS": (_implements_query, "IMPLEMENTS"),
+            "INJECTS": (_injects_query, "INJECTS"),
         }
 
         def _insert_edge(query, stat, src_qn, tgt_qn):
@@ -351,6 +357,15 @@ class KuzuGraphStore:
                     try:
                         self.conn.execute(_implements_query, {"src": src_qn, "tgt": tgt_qn})
                         edge_stats["IMPLEMENTS"] += 1
+                    except Exception:
+                        pass
+
+            for dep in (c.get("di_injections") or []):
+                tgt_qn = resolve_type(dep, c)
+                if tgt_qn and tgt_qn != src_qn:
+                    try:
+                        self.conn.execute(_injects_query, {"src": src_qn, "tgt": tgt_qn})
+                        edge_stats["INJECTS"] += 1
                     except Exception:
                         pass
 

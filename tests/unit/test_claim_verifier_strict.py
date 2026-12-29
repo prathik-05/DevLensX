@@ -175,3 +175,28 @@ def test_all_true_relation_types_pass():
     ):
         res = ClaimVerifierEngine.extract_and_verify_claims(stmt, classes, graph_edges=edges)
         assert res["verified_claims_count"] == 1, f"True claim wrongly rejected: {stmt}"
+
+
+def test_calls_conflated_in_injected_dependencies_never_verifies_injects():
+    # Mirrors real TS POST -> sanitize case: CALLS leaked into legacy injected_dependencies,
+    # while di_injections and graph INJECTS edges remain empty.
+    classes = [
+        {
+            "name": "POST",
+            "file": "src/app/api/contact/route.ts",
+            "line_start": 79,
+            "line_end": 149,
+            "injected_dependencies": ["ts_sanitize_128"],
+            "di_injections": [],
+        },
+        {"name": "sanitize", "file": "src/app/api/contact/route.ts", "line_start": 10, "line_end": 25},
+    ]
+    call_edge = [{"source": "POST", "target": "sanitize", "type": "CALLS"}]
+    assert ClaimVerifierEngine.extract_and_verify_claims(
+        "POST injects sanitize.", classes, graph_edges=call_edge
+    )["verified_claims_count"] == 0
+
+    inj_edge = [{"source": "POST", "target": "sanitize", "type": "INJECTS"}]
+    assert ClaimVerifierEngine.extract_and_verify_claims(
+        "POST injects sanitize.", classes, graph_edges=inj_edge
+    )["verified_claims_count"] == 1

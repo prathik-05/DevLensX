@@ -49,6 +49,7 @@ class RelationshipType(str, Enum):
     INSTANTIATES = "INSTANTIATES"   # Code instantiates class
     INHERITS = "INHERITS"           # Generic inheritance
     DEPENDS_ON = "DEPENDS_ON"       # Generic dependency
+    INJECTS = "INJECTS"             # Dependency injection binding (@Autowired/@Inject/ctor DI)
     RETURNS = "RETURNS"             # Function returns type
     ACCEPTS = "ACCEPTS"             # Function accepts parameter
     THROWS = "THROWS"               # Function throws exception

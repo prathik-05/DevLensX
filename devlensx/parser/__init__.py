@@ -195,6 +195,7 @@ def _urm_to_legacy_dict(urm: UniversalRepositoryModel, repo_path: str,
                 "metadata": meta,
                 "fields": [],
                 "injected_dependencies": _str_list(meta.get("injected_dependencies")),
+                "di_injections": _str_list(meta.get("injected_dependencies")),
                 "extends": _str_list(meta.get("extends")),
                 "implements": _str_list(meta.get("implements")),
                 "file_imports": _str_list(meta.get("file_imports")),
@@ -251,6 +252,9 @@ def _urm_to_legacy_dict(urm: UniversalRepositoryModel, repo_path: str,
         tgt = _simple(getattr(r, "target_id", ""))
         if not src or not tgt:
             continue
+        if rtype == "INJECTS":
+            if tgt not in src["di_injections"]:
+                src["di_injections"].append(tgt)
         if rtype in ("DEPENDS_ON", "DEPENDENCY", "INJECTS", "CALLS", "USES", "REFERENCES"):
             if tgt not in src["injected_dependencies"]:
                 src["injected_dependencies"].append(tgt)
@@ -329,6 +333,20 @@ def _urm_to_legacy_dict(urm: UniversalRepositoryModel, repo_path: str,
         "total_injected_dependencies": total_injected,
     }
     
+    relationships_out = [
+        {"source": r.source_id, "target": r.target_id, "type": r.relationship_type.value}
+        for r in urm.relationships
+    ]
+    existing_injects = {
+        (e["source"], e["target"]) for e in relationships_out if str(e.get("type", "")).upper() == "INJECTS"
+    }
+    for cls in classes:
+        cname = cls.get("name", "")
+        for dep in cls.get("di_injections") or []:
+            if cname and dep and (cname, dep) not in existing_injects:
+                relationships_out.append({"source": cname, "target": dep, "type": "INJECTS"})
+                existing_injects.add((cname, dep))
+
     return {
         "repo": repo_name,
         "repo_summary": repo_summary,
@@ -349,7 +367,7 @@ def _urm_to_legacy_dict(urm: UniversalRepositoryModel, repo_path: str,
                        "framework": e.framework, "file": _relativize(e.location.file_path, repo_path)} for e in urm.endpoints],
         "configurations": [{"file": _relativize(c.file_path, repo_path), "key": c.key, "value": c.value} for c in urm.configurations],
         "frameworks": [{"name": f.name, "language": f.language, "version": f.version} for f in urm.frameworks],
-        "relationships": [{"source": r.source_id, "target": r.target_id, "type": r.relationship_type.value} for r in urm.relationships],
+        "relationships": relationships_out,
     }
 
 

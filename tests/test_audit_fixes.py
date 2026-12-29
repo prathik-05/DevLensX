@@ -66,6 +66,8 @@ def test_security_agent_method_annotation_counts():
 
 def test_architecture_god_class_uses_method_index():
     model = _java_model()
+    # ArchitectureAgent requires >15 methods AND a complexity indicator (deps>=2, fields>=6, loc>=250, or methods>=25).
+    model["classes"][2]["injected_dependencies"] = ["OrderRepository", "PaymentClient"]
     for i in range(16):
         model["classes"].append({
             "name": f"op{i}", "stereotype": "Method", "kind": "method",

@@ -1,3 +1,5 @@
+> **⚠️ OUTDATED DRAFT — DO NOT SUBMIT.** Superseded by `docs/devlensx_final_submission_lnns.tex`. Contains unverified/superseded evaluation claims.
+
 # DevLensX: Evidence-Grounded Repository Intelligence for Polyglot Software Systems with Living Architectural Governance
 
 **[Author Names Redacted for Blind Review / Author List]**  

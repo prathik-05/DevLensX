@@ -37,6 +37,7 @@ class RelationshipType(str, Enum):
     IMPORTS = "IMPORTS"
     CALLS = "CALLS"
     DEPENDS_ON = "DEPENDS_ON"
+    INJECTS = "INJECTS"
     EXTENDS = "EXTENDS"
     IMPLEMENTS = "IMPLEMENTS"
     CONTAINS = "CONTAINS"

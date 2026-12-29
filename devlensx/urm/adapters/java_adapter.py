@@ -388,11 +388,13 @@ class JavaLanguageAdapter(BaseLanguageAdapter):
                 self._add_relationship(relationships, symbol, impl,
                                      RelationshipType.IMPLEMENTS, parse_result, package_name)
             
-            # Field dependencies (injected fields)
+            # Field dependencies (injected fields): emit both DEPENDS_ON and first-class INJECTS
             field_deps = self._extract_field_dependencies(class_node, parse_result, package_name)
             for dep in field_deps:
                 self._add_relationship(relationships, symbol, dep,
                                      RelationshipType.DEPENDS_ON, parse_result, package_name)
+                self._add_relationship(relationships, symbol, dep,
+                                     RelationshipType.INJECTS, parse_result, package_name)
         
         return relationships
     

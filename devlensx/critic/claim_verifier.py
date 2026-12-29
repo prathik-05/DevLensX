@@ -462,25 +462,26 @@ class ClaimVerifierEngine:
                     reason = f"Symbol {sub} not defined in active snapshot."
 
             elif rel_type == RelationType.INJECTS.value:
-                injected_deps = []
+                # Only trust explicit INJECTS edges in the graph or true DI metadata (never CALLS conflated into injected_dependencies).
+                di_deps = []
                 if sub_exists:
-                    injected_deps = [
+                    di_deps = [
                         _sn(d) for d in (
-                            sub_cls.get("injected_dependencies")
+                            sub_cls.get("di_injections")
                             or (sub_cls.get("metadata") or {}).get("injected_dependencies")
                             or []
                         )
                     ]
                 inj_edges = _matching_edges(sub, obj, {"INJECTS"})
-                if sub_exists and (obj in injected_deps or inj_edges):
+                if sub_exists and (inj_edges or obj in di_deps):
                     evidence_found = True
                     confidence = 0.95
                     matched_edge = inj_edges[0] if inj_edges else None
-                    evidence_desc = f"Verified INJECTS binding ({line_ref or 'no line span'})"
-                    reason = f"{obj} is injected into {sub}."
+                    evidence_desc = f"Verified INJECTS edge ({line_ref or 'no line span'})" if inj_edges else f"Verified explicit DI binding ({line_ref or 'no line span'})"
+                    reason = f"{obj} is explicitly injected into {sub}."
                 elif sub_exists and obj_exists:
                     confidence = 0.45
-                    reason = f"Both symbols exist, but no INJECTS binding from {sub} to {obj} was observed."
+                    reason = f"Both symbols exist, but no INJECTS edge or DI binding from {sub} to {obj} was observed."
                 else:
                     confidence = 0.10
                     reason = "Symbols not matched in active snapshot."
