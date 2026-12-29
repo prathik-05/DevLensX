@@ -1,0 +1,27 @@
+{
+  "model": "qwen2.5-coder:1.5b",
+  "temperature": 0.3,
+  "target_per_repo": 50,
+  "collection_policy": "All deduplicated sentences from real LLM responses kept verbatim; no verifier run, no regex filtering, no hand-picking.",
+  "note": "qwen-9b:latest (9.05 GB RAM) timed out on 15.7 GB CPU-only host (0.3 GB free RAM); qwen2.5-coder:1.5b used instead and recorded explicitly.",
+  "repos": {
+    "E-commerce-project-springBoot": {
+      "remote": "https://github.com/jaygajera17/E-commerce-project-springBoot.git",
+      "commit_sha": "5e74a46b4b70623d0e4a0c9c4aee3bd1777185d2",
+      "files_queried": 10,
+      "unique_claims": 50
+    },
+    "ky": {
+      "remote": "https://github.com/sindresorhus/ky.git",
+      "commit_sha": "1feef4d0774c3704a5bf1e36f3c9f4e10367b72a",
+      "files_queried": 12,
+      "unique_claims": 49
+    },
+    "click": {
+      "remote": "https://github.com/pallets/click.git",
+      "commit_sha": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+      "files_queried": 10,
+      "unique_claims": 50
+    }
+  }
+}
