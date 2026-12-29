@@ -366,3 +366,52 @@ def test_item5_compare_verifiers_uses_default_verifier_settings():
     from devlensx.evaluation import compare_verifiers
     src = inspect.getsource(compare_verifiers.run_comparison)
     assert "allow_transitive=" not in src
+
+
+def test_real_codereview_snapshot_path_blocks_tampered_file(tmp_path):
+    """End-to-end: analyze -> register snapshot -> tamper file -> _resolve_review_model + verify_candidates MUST NOT verify."""
+    from devlensx.parser import parse_repo
+    from devlensx.evidence.resolver import register_snapshot
+    from devlensx.chat.orchestrator import store_model
+    from devlensx.codereview import _resolve_review_model, verify_candidates, VERDICT_VERIFIED
+
+    ctrl = tmp_path / "OwnerController.java"
+    repo_f = tmp_path / "OwnerRepository.java"
+    ctrl.write_text(
+        "public class OwnerController { @Autowired private OwnerRepository repo; public void list() { repo.findAll(); } }\n",
+        encoding="utf-8",
+    )
+    repo_f.write_text("public interface OwnerRepository { void findAll(); }\n", encoding="utf-8")
+
+    model = parse_repo(str(tmp_path))
+    run_id = "run_tamper_e2e_1"
+    repo_id = model["repo"]
+    register_snapshot(repo_id, run_id, str(tmp_path), None)
+    store_model(run_id, model)
+
+    loaded_model, snapshot = _resolve_review_model(run_id, repo_id, None)
+    assert snapshot["repo_path"] == str(tmp_path)
+
+    finding = [{"title": "DI", "description": "OwnerController injects OwnerRepository."}]
+    before = verify_candidates(
+        finding,
+        loaded_model["classes"],
+        graph_edges=loaded_model["relationships"],
+        snapshot=snapshot,
+    )
+    assert before[0]["verdict"] == VERDICT_VERIFIED
+
+    # Tamper source file on disk AFTER analysis
+    ctrl.write_text("public class OwnerController { /* modified after analysis */ }\n", encoding="utf-8")
+    after = verify_candidates(
+        finding,
+        loaded_model["classes"],
+        graph_edges=loaded_model["relationships"],
+        snapshot=snapshot,
+    )
+    assert after[0]["verdict"] != VERDICT_VERIFIED
+
+    # Ensure ReviewEngine.review also sets repo_path on its snapshot dict
+    import inspect
+    from devlensx.review.review_engine import ReviewEngine
+    assert '"repo_path": snap.repo_path' in inspect.getsource(ReviewEngine.review)

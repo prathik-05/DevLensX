@@ -1170,6 +1170,7 @@ def _resolve_review_model(
         "repository_id": (snap.repository_id if snap else model.get("repo")) or repository_id or "",
         "analysis_run_id": analysis_run_id,
         "commit_hash": (snap.commit_hash if snap else None) or commit_hash,
+        "repo_path": snap.repo_path if snap else model.get("repo_path"),
     }
     return model, snapshot
 

@@ -28,6 +28,7 @@ class ReviewEngine:
             "repository_id": snap.repository_id,
             "analysis_run_id": snap.analysis_run_id,
             "commit_hash": snap.commit_hash,
+            "repo_path": snap.repo_path,
         }
         # P1-C: one grounding call — parse, resolve, compat, affected, diagram.
         try:
