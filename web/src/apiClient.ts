@@ -126,8 +126,13 @@ export async function askCopilot(
     if (res.ok) {
       return await res.json();
     }
-  } catch (err) {
-    console.warn('Backend API offline for copilot ask, generating dynamic response.', err);
+    const errBody = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+    throw new Error(errBody.detail || `Request failed (HTTP ${res.status}).`);
+  } catch (err: any) {
+    if (err instanceof Error && err.name !== 'TypeError') {
+      throw err;
+    }
+    console.warn('Backend API offline for copilot ask.', err);
   }
 
   // Honest fallback: backend offline, no LLM available.

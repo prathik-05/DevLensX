@@ -121,12 +121,61 @@ def ask_copilot(req: CopilotAskRequest):
         }
 
     ans_text = result.get("answer", "")
+
+    # Run the frozen verifier on the answer text to expose per-claim statuses
+    # and explicitly flag sentences that matched no checkable claim pattern.
+    import re as _re
+    from devlensx.critic.claim_verifier import ClaimVerifierEngine
+
+    raw_classes = repo_model.get("classes") or []
+    raw_edges = repo_model.get("relationships") or repo_model.get("graph_edges") or []
+    if not raw_edges and graph_store is not None and hasattr(graph_store, "get_edges"):
+        try:
+            raw_edges = graph_store.get_edges() or []
+        except Exception:
+            raw_edges = []
+    repo_id_val = repo_model.get("repo") or repo_model.get("repository") or ""
+    repo_root_val = repo_model.get("repo_path")
+    v_res = ClaimVerifierEngine.extract_and_verify_claims(
+        ans_text,
+        raw_classes,
+        graph_edges=raw_edges,
+        repository_id=repo_id_val,
+        analysis_run_id=run_id or "",
+        repo_root=repo_root_val,
+    )
+    claim_checks = [
+        {**c, "ui_status": "VERIFIED"}
+        for c in v_res.get("verified_claims", [])
+    ] + [
+        {
+            **c,
+            "ui_status": "SUGGESTION"
+            if str(c.get("verdict", "")).upper() in ("SUGGESTION", "INFERRED", "AMBIGUOUS")
+            else "NOT_ENOUGH_EVIDENCE",
+        }
+        for c in v_res.get("unsupported_claims", [])
+    ]
+    checked_texts = [str(c.get("text") or "").strip().lower() for c in claim_checks if c.get("text")]
+    raw_sents = [
+        s.strip()
+        for ln in ans_text.splitlines()
+        for s in _re.split(r"(?<=[.!?])\s+", ln.strip())
+        if len(s.strip()) >= 8 and not s.strip().startswith("#") and not s.strip().startswith("```")
+    ]
+    unchecked_sentences = [
+        s for s in raw_sents
+        if not any(ct and ct in s.lower().replace("`", "") for ct in checked_texts)
+    ]
+
     return {
         "answer": ans_text,
         "plain_english": ans_text,
         "recommendation": "Inspect highlighted components in Architecture Universe or Explorer.",
         "citations": result.get("citations", []),
-        "verdict": result.get("verdict", "VERIFIED_EVIDENCE"),
+        "verdict": result.get("verdict", "INSUFFICIENT_EVIDENCE" if not claim_checks else "PARTIALLY_VERIFIED"),
+        "claim_checks": claim_checks,
+        "unchecked_sentences": unchecked_sentences,
         "where_to_edit": result.get("where_to_edit"),
         "concept_info": result.get("concept_info"),
         "affected_names": impact_data["affected_names"],

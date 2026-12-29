@@ -151,9 +151,29 @@ export interface PlannerClassifyResponse {
   intent: 'feature_planning' | 'architecture' | 'security' | 'debugging' | 'refactor' | 'documentation' | 'testing';
 }
 
+export interface AskClaimCheck {
+  claim_id?: string;
+  text: string;
+  subject?: string;
+  predicate?: string;
+  object?: string;
+  verdict?: string;
+  ui_status: 'VERIFIED' | 'SUGGESTION' | 'NOT_ENOUGH_EVIDENCE';
+  reason?: string;
+  evidence_source?: string;
+  file_path?: string | null;
+  line_start?: number | null;
+  line_end?: number | null;
+  line_reference?: string | null;
+}
+
 export interface CopilotAskResponse {
   plain_english: string;
   recommendation: string;
+  citations?: string[];
+  verdict?: string;
+  claim_checks?: AskClaimCheck[];
+  unchecked_sentences?: string[];
   impact: {
     directly_affected: number;
     potentially_affected: number;
