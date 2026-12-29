@@ -200,3 +200,169 @@ def test_calls_conflated_in_injected_dependencies_never_verifies_injects():
     assert ClaimVerifierEngine.extract_and_verify_claims(
         "POST injects sanitize.", classes, graph_edges=inj_edge
     )["verified_claims_count"] == 1
+
+
+# ---------------------------------------------------------------------------
+# End-to-end tests for items 1-5 through the EXACT functions the app calls
+# ---------------------------------------------------------------------------
+
+def test_item1_indirect_calls_off_by_default_and_labeled_when_enabled():
+    classes = [
+        {"name": "A", "file": "a.py", "line_start": 1, "line_end": 5},
+        {"name": "B", "file": "b.py", "line_start": 1, "line_end": 5},
+        {"name": "C", "file": "c.py", "line_start": 1, "line_end": 5},
+        {"name": "D", "file": "d.py", "line_start": 1, "line_end": 5},
+    ]
+    edges = [
+        {"source": "A", "target": "B", "type": "CALLS"},
+        {"source": "B", "target": "C", "type": "CALLS"},
+        {"source": "C", "target": "D", "type": "CALLS"},
+    ]
+    # Default: A -> B -> C -> D must NOT verify "A calls D"
+    default_res = ClaimVerifierEngine.extract_and_verify_claims("A calls D.", classes, graph_edges=edges)
+    assert default_res["verified_claims_count"] == 0
+
+    # Explicit opt-in: labeled clearly as indirect path (not direct CALLS)
+    opt_in = ClaimVerifierEngine.extract_and_verify_claims(
+        "A calls D.", classes, graph_edges=edges, allow_transitive=True
+    )
+    assert opt_in["verified_claims_count"] == 1
+    vc = opt_in["verified_claims"][0]
+    assert vc["claim_type"] == "indirect_invocation"
+    assert "Indirect call path" in vc["evidence"]
+
+
+def test_item2_parser_records_sha256_and_wiki_passes_snapshot_and_repo_root(tmp_path):
+    from devlensx.parser import parse_repo
+    from devlensx.wiki import _lightweight_critic_check
+
+    java_file = tmp_path / "OrderController.java"
+    original = b"public class OrderController { public void go() {} }\n"
+    java_file.write_bytes(original)
+    expected_hash = hashlib.sha256(original).hexdigest()
+
+    model = parse_repo(str(tmp_path))
+    assert model["repo_path"] == str(tmp_path.resolve())
+    oc = next(c for c in model["classes"] if c["name"] == "OrderController")
+    assert oc["content_hash"] == expected_hash
+    assert oc["source_hash"] == expected_hash
+
+    # Mutate file on disk and confirm wiki path forwards snapshot/repo_root to verifier
+    java_file.write_bytes(b"public class OrderController { /* modified */ }\n")
+    model["analysis_run_id"] = "run_test_1"
+    from unittest.mock import patch
+    captured = {}
+    orig_fn = ClaimVerifierEngine.extract_and_verify_claims
+
+    def _spy(*args, **kwargs):
+        captured.update(kwargs)
+        return orig_fn(*args, **kwargs)
+
+    with patch.object(ClaimVerifierEngine, "extract_and_verify_claims", side_effect=_spy):
+        _lightweight_critic_check(
+            "OrderController",
+            oc["file"],
+            None,
+            model,
+            claim_text="OrderController calls Redis.",
+        )
+    assert captured.get("repository_id") == model["repo"]
+    assert captured.get("analysis_run_id") == "run_test_1"
+    assert captured.get("repo_root") == model["repo_path"]
+
+
+def test_item3_codereview_rejects_mixed_finding_and_never_invents_line_1(tmp_path):
+    from devlensx.codereview import verify_candidates, VERDICT_SUGGESTION, VERDICT_VERIFIED
+
+    src = tmp_path / "OwnerController.java"
+    raw = b"public class OwnerController {}\n"
+    src.write_bytes(raw)
+    good_hash = hashlib.sha256(raw).hexdigest()
+
+    classes = [
+        {"name": "OwnerController", "file": "OwnerController.java", "content_hash": good_hash},
+        {"name": "OwnerRepository", "file": "OwnerRepository.java"},
+    ]
+    edges = [{"source": "OwnerController", "target": "OwnerRepository", "type": "CALLS"}]
+    snap = {"repository_id": "r1", "analysis_run_id": "run1", "repo_path": str(tmp_path)}
+
+    # Mixed finding (1 verified + 1 unsupported) MUST NOT be marked VERIFIED
+    mixed = verify_candidates(
+        [{"title": "Mixed", "description": "OwnerController calls OwnerRepository. OwnerController calls GhostService."}],
+        classes,
+        graph_edges=edges,
+        snapshot=snap,
+    )
+    assert mixed[0]["verdict"] == VERDICT_SUGGESTION
+    assert mixed[0]["evidence_refs"] == []
+
+    # Pure verified finding without line_start MUST NOT invent line 1
+    pure = verify_candidates(
+        [{"title": "Call", "description": "OwnerController calls OwnerRepository."}],
+        classes,
+        graph_edges=edges,
+        snapshot=snap,
+    )
+    assert pure[0]["verdict"] == VERDICT_VERIFIED
+    assert pure[0]["evidence_refs"][0]["line_start"] is None
+    assert pure[0]["evidence_refs"][0]["line_end"] is None
+    assert pure[0]["evidence_refs"][0]["citation"] == "OwnerController.java"
+
+    # Tampered file on disk MUST fail closed through codereview.verify_candidates
+    src.write_bytes(b"public class OwnerController { /* changed */ }\n")
+    stale = verify_candidates(
+        [{"title": "Call", "description": "OwnerController calls OwnerRepository."}],
+        classes,
+        graph_edges=edges,
+        snapshot=snap,
+    )
+    assert stale[0]["verdict"] != VERDICT_VERIFIED
+
+
+def test_item4_java_injects_excludes_initialized_and_non_lombok_final_fields(tmp_path):
+    from devlensx.parser import parse_repo
+
+    (tmp_path / "PlainService.java").write_text(
+        """
+        public class PlainService {
+            private static final Logger LOG = Logger.getLogger();
+            private final List<String> cache = new ArrayList<>();
+            private final LocalHelper helper = new LocalHelper();
+            @Autowired
+            private OrderRepo orderRepo;
+        }
+        """,
+        encoding="utf-8",
+    )
+    (tmp_path / "LombokService.java").write_text(
+        """
+        @RequiredArgsConstructor
+        public class LombokService {
+            private final PaymentRepo paymentRepo;
+            private final List<String> localItems = new ArrayList<>();
+            private static final Config DEFAULT_CFG = new Config();
+        }
+        """,
+        encoding="utf-8",
+    )
+    model = parse_repo(str(tmp_path))
+    inj = {
+        (ClaimVerifierEngine._short_name(e["source"]), ClaimVerifierEngine._short_name(e["target"]))
+        for e in model["relationships"]
+        if str(e.get("type", "")).upper() == "INJECTS"
+    }
+    assert ("PlainService", "OrderRepo") in inj
+    assert ("PlainService", "Logger") not in inj
+    assert ("PlainService", "List") not in inj
+    assert ("PlainService", "LocalHelper") not in inj
+
+    assert ("LombokService", "PaymentRepo") in inj
+    assert ("LombokService", "List") not in inj
+    assert ("LombokService", "Config") not in inj
+
+
+def test_item5_compare_verifiers_uses_default_verifier_settings():
+    import inspect
+    from devlensx.evaluation import compare_verifiers
+    src = inspect.getsource(compare_verifiers.run_comparison)
+    assert "allow_transitive=" not in src

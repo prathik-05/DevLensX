@@ -145,17 +145,25 @@ def _evidence_ref(
     snapshot: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     snap = snapshot or {}
+    ls = line_start if (isinstance(line_start, int) and not isinstance(line_start, bool) and line_start >= 1) else None
+    le = line_end if (isinstance(line_end, int) and not isinstance(line_end, bool) and ls is not None and line_end >= ls) else ls
+    norm_fp = (file_path or "").replace("\\", "/")
     ref = {
         "repository_id": snap.get("repository_id"),
         "analysis_run_id": snap.get("analysis_run_id"),
         "commit_hash": snap.get("commit_hash"),
-        "file_path": (file_path or "").replace("\\", "/"),
-        "line_start": int(line_start or 1),
-        "line_end": int(line_end or line_start or 1),
+        "file_path": norm_fp,
+        "line_start": ls,
+        "line_end": le,
         "symbol_name": symbol_name,
         "evidence_type": "AST",
     }
-    ref["citation"] = f"{ref['file_path']}#L{ref['line_start']}-L{ref['line_end']}"
+    if norm_fp and ls is not None and le is not None:
+        ref["citation"] = f"{norm_fp}#L{ls}-L{le}"
+    elif norm_fp and ls is not None:
+        ref["citation"] = f"{norm_fp}#L{ls}"
+    else:
+        ref["citation"] = norm_fp
     return ref
 
 
@@ -217,8 +225,10 @@ def verify_candidates(
                 for n in evidence["nodeIds"][:5]:
                     c = symbol_map[n]
                     refs.append(_evidence_ref(
-                        c.get("file", f.get("file", "")), c.get("line_start", f.get("line_start", 1)),
-                        c.get("line_end", f.get("line_end", 1)), n, snapshot,
+                        c.get("file") or f.get("file", ""),
+                        c.get("line_start") if c.get("line_start") is not None else f.get("line_start"),
+                        c.get("line_end") if c.get("line_end") is not None else f.get("line_end"),
+                        n, snapshot,
                     ))
                 f["verdict"] = VERDICT_VERIFIED
                 f["evidence_refs"] = refs
@@ -231,32 +241,48 @@ def verify_candidates(
                 f["evidence_refs"] = []
                 f["rationale"] = f"Claimed symbols not found in repository model: {', '.join(missing[:5])}."
         else:
-            # Free-text claim: canonical verifier over title+description
+            # Free-text claim: canonical verifier with snapshot identity & repo_root hash checking.
+            # Require ALL extracted claims to be verified (no unsupported/mixed over-verification).
+            snap = snapshot or {}
             try:
-                res = ClaimVerifierEngine.extract_and_verify_claims(text, classes or [], graph_edges)
+                res = ClaimVerifierEngine.extract_and_verify_claims(
+                    text,
+                    classes or [],
+                    graph_edges,
+                    repository_id=snap.get("repository_id"),
+                    analysis_run_id=snap.get("analysis_run_id"),
+                    repo_root=snap.get("repo_path"),
+                )
             except Exception:
-                res = {"verified_claims": [], "unsupported_claims": [{}]}
-            verified_names: set = set()
-            for vc in res.get("verified_claims", []):
-                verified_names.add(vc.get("subject", ""))
-                verified_names.add(vc.get("object", ""))
+                res = {"verified_claims": [], "verified_claims_count": 0, "unsupported_claims": [{}], "unsupported_claims_count": 1}
+            verified_list = res.get("verified_claims", [])
+            unsupported_count = res.get("unsupported_claims_count", len(res.get("unsupported_claims", [])))
             mentioned = {n for n in symbol_map if _re.search(rf"\b{_re.escape(n)}\b", text)}
-            hit = next((n for n in mentioned if n in verified_names), None)
-            if hit:
-                c = symbol_map[hit]
+            if verified_list and unsupported_count == 0:
+                vc0 = verified_list[0]
+                subj = vc0.get("subject", "")
+                c = symbol_map.get(subj, {})
                 f["verdict"] = VERDICT_VERIFIED
                 f["evidence_refs"] = [_evidence_ref(
-                    c.get("file", f.get("file", "")), c.get("line_start", 1),
-                    c.get("line_end", 1), hit, snapshot,
+                    vc0.get("file_path") or c.get("file") or f.get("file", ""),
+                    vc0.get("line_start") if vc0.get("line_start") is not None else c.get("line_start"),
+                    vc0.get("line_end") if vc0.get("line_end") is not None else c.get("line_end"),
+                    subj or None, snapshot,
                 )]
-                f["rationale"] = f"Independent verifier confirmed '{hit}' against repository evidence."
-            elif mentioned:
+                f["rationale"] = f"All {len(verified_list)} extracted claim(s) verified against repository evidence."
+            elif verified_list or mentioned:
                 f["verdict"] = VERDICT_SUGGESTION
                 f["evidence_refs"] = []
-                f["rationale"] = (
-                    f"Symbols mentioned ({', '.join(sorted(mentioned)[:4])}) exist, but no "
-                    f"supporting relationship or usage evidence was found — treat as suggestion."
-                )
+                if verified_list and unsupported_count > 0:
+                    f["rationale"] = (
+                        f"Mixed finding: {len(verified_list)} claim(s) verified, {unsupported_count} unsupported "
+                        f"— downgraded to suggestion rather than VERIFIED."
+                    )
+                else:
+                    f["rationale"] = (
+                        f"Symbols mentioned ({', '.join(sorted(mentioned)[:4])}) exist, but no "
+                        f"supporting relationship or usage evidence was found — treat as suggestion."
+                    )
             else:
                 f["verdict"] = VERDICT_INSUFFICIENT
                 f["evidence_refs"] = []

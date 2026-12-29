@@ -164,6 +164,22 @@ def _urm_to_legacy_dict(urm: UniversalRepositoryModel, repo_path: str,
             return ""
 
     classes = []
+    import hashlib
+    _file_hash_cache: Dict[str, Optional[str]] = {}
+
+    def _hash_for_file(raw_fp: str) -> Optional[str]:
+        if raw_fp in _file_hash_cache:
+            return _file_hash_cache[raw_fp]
+        try:
+            fp_obj = Path(raw_fp)
+            if not fp_obj.is_absolute():
+                fp_obj = Path(repo_path) / raw_fp
+            digest = hashlib.sha256(fp_obj.read_bytes()).hexdigest() if fp_obj.is_file() else None
+        except Exception:
+            digest = None
+        _file_hash_cache[raw_fp] = digest
+        return digest
+
     for symbol in urm.symbols:
         if symbol.kind.name in ("CLASS", "STRUCT", "INTERFACE", "ENUM", "TRAIT",
                                 "FUNCTION", "METHOD", "CONSTRUCTOR"):
@@ -176,12 +192,15 @@ def _urm_to_legacy_dict(urm: UniversalRepositoryModel, repo_path: str,
                     return [str(v)]
                 return []
 
+            file_hash = _hash_for_file(symbol.location.file_path)
             cls = {
                 "name": symbol.name,
                 "qualified_name": symbol.qualified_name,
                 "kind": symbol.kind.value.lower() if hasattr(symbol.kind, 'value') else str(symbol.kind).lower(),
                 "stereotype": symbol.stereotype or "Class",
                 "file": _file_of(symbol),
+                "content_hash": file_hash,
+                "source_hash": file_hash,
                 "package": _extract_package(symbol.qualified_name),
                 "line_start": symbol.location.start_line,
                 "line_end": symbol.location.end_line,
@@ -349,6 +368,7 @@ def _urm_to_legacy_dict(urm: UniversalRepositoryModel, repo_path: str,
 
     return {
         "repo": repo_name,
+        "repo_path": str(Path(repo_path).resolve()),
         "repo_summary": repo_summary,
         "stats": {
             "files_parsed": files_parsed,

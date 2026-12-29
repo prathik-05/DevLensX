@@ -27,11 +27,11 @@
 
 ---
 
-## Fresh Unseen Evaluation Repositories (Do NOT Reuse Step 2 Tuning Repos)
-Avoid `spring-petclinic`, `sp-portfolio`, and `Employee-Management-REST-API` for the final paper benchmark (used during verifier bug fixing). Pick 3 unseen repos such as:
-1. **`eval_repos/mybatis-3`** (Java, 2,075 files)
-2. **`eval_repos/fastapi`** (Python, 3,170 files)
-3. **`eval_repos/jashoot-startup`** or **`eval_repos/E-commerce-project-springBoot`** (or a fresh unseen TypeScript/Java repo)
+## Fresh Unseen Evaluation Repositories (Do NOT Reuse Previously Benchmarked Repos)
+Avoid `spring-petclinic`, `mybatis-3`, `dubbo`, `sp-portfolio`, `battleship-python`, and `Employee-Management-REST-API` for the final paper benchmark (all were used in prior benchmarks or verifier bug fixing). Pick 3 unseen repos such as:
+1. **`eval_repos/E-commerce-project-springBoot`** (Java / Spring Boot — unseen)
+2. **`eval_repos/jashoot-startup`** (TypeScript/Web — unseen)
+3. **`eval_repos/Crisis360-AI`** (or **`eval_repos/MCP-Powered-Video-RAG`** — Python/AI, unseen; note `eval_repos/fastapi` was timed for parsing scale only, never used for verifier bug fixing)
 
 Collect ~50 real LLM-generated claims per repo (~150 total) once Ollama (`qwen2.5-coder:1.5b` / `qwen-9b:latest`) or a cloud LLM is live, export a blind CSV (no verdicts), have both annotators complete it, then run:
 ```powershell

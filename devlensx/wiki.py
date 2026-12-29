@@ -409,7 +409,14 @@ def _lightweight_critic_check(
             rels = model.get("relationships", [])
             # Build graph edges proxy from relationships + injected deps
             graph_edges = [{"source": r.get("source"), "target": r.get("target"), "type": r.get("type", "DEPENDS_ON")} for r in rels]
-            cv_res = ClaimVerifierEngine.extract_and_verify_claims(claim_text, classes, graph_edges)
+            cv_res = ClaimVerifierEngine.extract_and_verify_claims(
+                claim_text,
+                classes,
+                graph_edges,
+                repository_id=model.get("repo"),
+                analysis_run_id=model.get("analysis_run_id"),
+                repo_root=model.get("repo_path"),
+            )
             # If claim contains unsupported infrastructure tech (redis/kafka etc) with no evidence, mark Unverified
             if cv_res.get("unsupported_claims_count", 0) > 0:
                 # Heuristic: if any unsupported claim is infra type or tech keyword hallucination, reject

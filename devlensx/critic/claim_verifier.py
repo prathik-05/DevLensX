@@ -247,6 +247,7 @@ class ClaimVerifierEngine:
         expected_file_hashes: Optional[Dict[str, str]] = None,
         repo_root: Optional[str] = None,
         require_line_ref: bool = False,
+        allow_transitive: bool = False,
     ) -> Dict[str, Any]:
         """Verifies pre-extracted structured triples ({subject, predicate, object}) without regex loss."""
         rendered = ". ".join(
@@ -262,7 +263,7 @@ class ClaimVerifierEngine:
             repository_id=repository_id,
             manifest_data=manifest_data,
             abstention_threshold=abstention_threshold,
-            allow_transitive=True,
+            allow_transitive=allow_transitive,
             expected_file_hashes=expected_file_hashes,
             repo_root=repo_root,
             require_line_ref=require_line_ref,
@@ -278,7 +279,7 @@ class ClaimVerifierEngine:
         repository_id: Optional[str] = None,
         manifest_data: Optional[Dict[str, Any]] = None,
         abstention_threshold: Optional[float] = None,
-        allow_transitive: bool = True,
+        allow_transitive: bool = False,
         expected_file_hashes: Optional[Dict[str, str]] = None,
         repo_root: Optional[str] = None,
         require_line_ref: bool = False,
@@ -412,8 +413,9 @@ class ClaimVerifierEngine:
                     evidence_found = True
                     confidence = 0.80
                     ev_path = trans_path
-                    evidence_desc = f"Verified transitive CALLS path {' -> '.join(trans_path)} ({line_ref or 'no line span'})"
-                    reason = f"Confirmed indirect CALLS chain {sub} -> {obj} in {len(trans_path) - 1} hops."
+                    claim.claim_type = "indirect_invocation"
+                    evidence_desc = f"Indirect call path {' -> '.join(trans_path)} ({line_ref or 'no line span'})"
+                    reason = f"Indirect CALLS chain {sub} -> {obj} in {len(trans_path) - 1} hops (not a direct call)."
                 elif sub_exists and obj_exists:
                     confidence = 0.50
                     reason = f"Both {sub} and {obj} exist, but no directed CALLS/INVOKES edge was found."

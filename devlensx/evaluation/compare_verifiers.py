@@ -254,7 +254,8 @@ def run_comparison(
                 c["text"],
                 classes,
                 graph_edges=edges,
-                allow_transitive=False,
+                repository_id=repo_name,
+                repo_root=str(repo_path),
             )
             p_new.append(res_new["verified_claims_count"] > 0)
             t_new_ms += (time.perf_counter() - t1) * 1000.0

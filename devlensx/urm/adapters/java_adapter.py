@@ -388,11 +388,13 @@ class JavaLanguageAdapter(BaseLanguageAdapter):
                 self._add_relationship(relationships, symbol, impl,
                                      RelationshipType.IMPLEMENTS, parse_result, package_name)
             
-            # Field dependencies (injected fields): emit both DEPENDS_ON and first-class INJECTS
+            # Field dependencies (general DEPENDS_ON) vs strict DI injections (INJECTS)
             field_deps = self._extract_field_dependencies(class_node, parse_result, package_name)
             for dep in field_deps:
                 self._add_relationship(relationships, symbol, dep,
                                      RelationshipType.DEPENDS_ON, parse_result, package_name)
+            di_deps = self._extract_di_injections(class_node, parse_result)
+            for dep in di_deps:
                 self._add_relationship(relationships, symbol, dep,
                                      RelationshipType.INJECTS, parse_result, package_name)
         
@@ -467,6 +469,63 @@ class JavaLanguageAdapter(BaseLanguageAdapter):
             is_injected = any(ann in ("Autowired", "Inject", "Resource") for ann in annotations)
             is_final_private = "final" in modifiers and "private" in modifiers
             if is_injected or is_final_private:
+                type_node = self._find_child_by_type(field_node, "type_identifier", "generic_type", "scoped_type_identifier")
+                if type_node:
+                    name = self._get_node_text(parse_result, type_node)
+                    if _keep(name) and name not in deps:
+                        deps.append(name)
+
+        return deps
+
+    def _extract_di_injections(self, class_node: Node, parse_result: ParseResult) -> List[str]:
+        """Strict DI extraction for INJECTS edges only:
+          - constructor parameter types
+          - @Autowired / @Inject / @Resource non-static fields
+          - uninitialized non-static final fields ONLY when the class has a Lombok
+            constructor-generating annotation (@RequiredArgsConstructor, @AllArgsConstructor, @Data, @Value).
+        """
+        _PRIMITIVES = {"String", "str", "int", "Integer", "long", "Long", "double", "Double",
+                       "float", "Float", "boolean", "Boolean", "bool", "short", "Short", "byte",
+                       "Byte", "char", "Character", "void", "Object", "object"}
+        _LOMBOK_CTOR = {"RequiredArgsConstructor", "AllArgsConstructor", "Data", "Value"}
+
+        def _keep(type_name: str) -> bool:
+            t = (type_name or "").strip().split("<")[0].split("[")[0]
+            return bool(t) and t not in _PRIMITIVES and t[:1].isupper()
+
+        body_node = self._find_child_by_type(class_node, "class_body")
+        if not body_node:
+            return []
+
+        class_anns = set(self._extract_annotations(class_node, parse_result))
+        has_lombok_ctor = bool(class_anns & _LOMBOK_CTOR)
+        deps: List[str] = []
+
+        # 1. Explicit constructor parameter injection
+        for ctor in self._find_nodes_by_types(body_node, {"constructor_declaration"}):
+            params_node = self._find_child_by_type(ctor, "formal_parameters")
+            if params_node:
+                for param in params_node.children:
+                    if param.type == "formal_parameter":
+                        t = self._find_child_by_type(param, "type_identifier", "generic_type", "scoped_type_identifier")
+                        if t:
+                            name = self._get_node_text(parse_result, t)
+                            if _keep(name) and name not in deps:
+                                deps.append(name)
+
+        # 2. Annotated fields & uninitialized Lombok final fields (never static, never initialized)
+        for field_node in self._find_nodes_by_types(body_node, self.FIELD_TYPES):
+            modifiers = self._extract_modifiers(field_node)
+            if "static" in modifiers:
+                continue
+            annotations = self._extract_annotations(field_node, parse_result)
+            is_annotated_di = any(ann in ("Autowired", "Inject", "Resource") for ann in annotations)
+            is_final = "final" in modifiers
+            declarator = self._find_child_by_type(field_node, "variable_declarator")
+            has_initializer = bool(declarator and any(ch.type == "=" for ch in declarator.children))
+            is_lombok_di = has_lombok_ctor and is_final and not has_initializer
+
+            if is_annotated_di or is_lombok_di:
                 type_node = self._find_child_by_type(field_node, "type_identifier", "generic_type", "scoped_type_identifier")
                 if type_node:
                     name = self._get_node_text(parse_result, type_node)
