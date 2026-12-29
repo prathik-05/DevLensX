@@ -74,8 +74,19 @@ def test_score_annotated_claims_handles_1_0_x_and_per_repo(tmp_path):
     assert raw_report["pooled"]["verifier_v1"]["false_rejections_fn"] == 1  # backticked T-4 missed verbatim
     assert "demo" in raw_report["per_repo"]
 
+    # Pattern-matched-only view excludes the backticked T-4 row when strip_backticks=False
+    pm_raw = raw_report["pooled"]["pattern_matched_only"]
+    assert pm_raw["status"] == "OK"
+    assert pm_raw["total_claims"] == 2  # T-1 and T-2 only
+    assert pm_raw["old_verifier"]["false_passes_fp"] == 1
+    assert pm_raw["verifier_v1"]["false_passes_fp"] == 0
+    assert pm_raw["verifier_v1"]["false_rejections_fn"] == 0
+    assert "mcnemar_old_vs_v1" in pm_raw
+    assert raw_report["per_repo"]["demo"]["pattern_matched_only"]["total_claims"] == 2
+
     stripped_report = score_csv(csv_path, repo_cache=cache, strip_backticks=True)
     assert stripped_report["pooled"]["verifier_v1"]["false_rejections_fn"] == 0
+    assert stripped_report["pooled"]["pattern_matched_only"]["total_claims"] == 3
 
 
 def test_multirater_kappa_handles_empty_and_perfect():

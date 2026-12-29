@@ -62,17 +62,46 @@ def _resolve_gold_label(row: Dict[str, str]) -> Optional[str]:
     return None
 
 
+def _compute_verifier_block(items: List[Dict[str, Any]]) -> Dict[str, Any]:
+    if not items:
+        return {"status": "NO_CHECKABLE_LABELED_ROWS", "total_claims": 0}
+    labels = [r["gold"] == "1" for r in items]
+    old_preds = [r["old_pred"] for r in items]
+    new_preds = [r["new_pred"] for r in items]
+    old_ms = [r["old_ms"] for r in items]
+    new_ms = [r["new_ms"] for r in items]
+
+    old_m = _compute_metrics(labels, old_preds)
+    new_m = _compute_metrics(labels, new_preds)
+    old_correct = [y == p for y, p in zip(labels, old_preds)]
+    new_correct = [y == p for y, p in zip(labels, new_preds)]
+    return {
+        "status": "OK",
+        "total_claims": len(items),
+        "old_verifier": {
+            **old_m,
+            "false_passes_fp": old_m["confusion_matrix"]["fp"],
+            "false_rejections_fn": old_m["confusion_matrix"]["fn"],
+            "mean_latency_ms": round(sum(old_ms) / len(old_ms), 4),
+        },
+        "verifier_v1": {
+            **new_m,
+            "false_passes_fp": new_m["confusion_matrix"]["fp"],
+            "false_rejections_fn": new_m["confusion_matrix"]["fn"],
+            "mean_latency_ms": round(sum(new_ms) / len(new_ms), 4),
+        },
+        "mcnemar_old_vs_v1": mcnemar_test(old_correct, new_correct),
+    }
+
+
 def _score_bucket(
     rows: List[Dict[str, Any]],
     strip_backticks: bool = False,
 ) -> Dict[str, Any]:
     total = len(rows)
     gold_counts = {"1": 0, "0": 0, "x": 0, "unresolved": 0}
-    checkable_labels: List[bool] = []
-    old_preds: List[bool] = []
-    new_preds: List[bool] = []
-    old_ms: List[float] = []
-    new_ms: List[float] = []
+    checkable_items: List[Dict[str, Any]] = []
+    matched_checkable_items: List[Dict[str, Any]] = []
     pattern_matched = 0
 
     for r in rows:
@@ -82,15 +111,14 @@ def _score_bucket(
             continue
         gold_counts[gold] += 1
         text = r["text"].replace("`", "") if strip_backticks else r["text"]
-        if _CLAIM_RE.search(text):
+        matched = bool(_CLAIM_RE.search(text))
+        if matched:
             pattern_matched += 1
         if gold not in ("0", "1"):
             continue
-        checkable_labels.append(gold == "1")
-        old_preds.append(r["old_pred"])
-        new_preds.append(r["new_pred"])
-        old_ms.append(r["old_ms"])
-        new_ms.append(r["new_ms"])
+        checkable_items.append(r)
+        if matched:
+            matched_checkable_items.append(r)
 
     n_resolved = gold_counts["1"] + gold_counts["0"] + gold_counts["x"]
     result: Dict[str, Any] = {
@@ -100,29 +128,9 @@ def _score_bucket(
         "uncheckable_x_share": round(gold_counts["x"] / n_resolved, 4) if n_resolved else None,
         "pattern_matched_rows": pattern_matched,
         "pattern_match_share": round(pattern_matched / n_resolved, 4) if n_resolved else None,
+        **_compute_verifier_block(checkable_items),
+        "pattern_matched_only": _compute_verifier_block(matched_checkable_items),
     }
-    if not checkable_labels:
-        result["status"] = "NO_CHECKABLE_LABELED_ROWS"
-        return result
-
-    old_m = _compute_metrics(checkable_labels, old_preds)
-    new_m = _compute_metrics(checkable_labels, new_preds)
-    old_correct = [y == p for y, p in zip(checkable_labels, old_preds)]
-    new_correct = [y == p for y, p in zip(checkable_labels, new_preds)]
-    result["status"] = "OK"
-    result["old_verifier"] = {
-        **old_m,
-        "false_passes_fp": old_m["confusion_matrix"]["fp"],
-        "false_rejections_fn": old_m["confusion_matrix"]["fn"],
-        "mean_latency_ms": round(sum(old_ms) / len(old_ms), 4),
-    }
-    result["verifier_v1"] = {
-        **new_m,
-        "false_passes_fp": new_m["confusion_matrix"]["fp"],
-        "false_rejections_fn": new_m["confusion_matrix"]["fn"],
-        "mean_latency_ms": round(sum(new_ms) / len(new_ms), 4),
-    }
-    result["mcnemar_old_vs_v1"] = mcnemar_test(old_correct, new_correct)
     return result
 
 

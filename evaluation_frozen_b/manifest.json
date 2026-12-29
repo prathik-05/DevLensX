@@ -1,0 +1,49 @@
+{
+  "model": "qwen2.5-coder:1.5b",
+  "temperature": 0.2,
+  "target_per_repo": 40,
+  "allowed_verbs": [
+    "calls",
+    "invokes",
+    "depends on",
+    "uses",
+    "injects",
+    "extends",
+    "inherits",
+    "implements",
+    "routes to",
+    "imports",
+    "references"
+  ],
+  "prompt_template": "Repository: {repo_name}\nFile: {rel}\n\n{snippet}\n\nList 6 factual claims about relationships between symbols in this file.\nWrite exactly one claim per line in the format:\nSubject verb Object\nAllowed verbs: calls, invokes, depends on, uses, injects, extends, inherits, implements, routes to, imports, references.\nUse plain text only: no markdown, no backticks, no numbering, no bullets, no periods, no extra explanation.",
+  "filtering_policy": "Removed ONLY blank lines, exact duplicates, and prompt echoes. No verifier run, no regex filtering, no backtick stripping, no hand-picking.",
+  "repos": {
+    "E-commerce-project-springBoot": {
+      "remote": "https://github.com/jaygajera17/E-commerce-project-springBoot.git",
+      "commit_sha": "5e74a46b4b70623d0e4a0c9c4aee3bd1777185d2",
+      "files_queried": 10,
+      "unique_claims": 40,
+      "exact_duplicates_skipped": 0,
+      "prompt_echoes_skipped": 2,
+      "errors_or_timeouts": 0
+    },
+    "ky": {
+      "remote": "https://github.com/sindresorhus/ky.git",
+      "commit_sha": "1feef4d0774c3704a5bf1e36f3c9f4e10367b72a",
+      "files_queried": 10,
+      "unique_claims": 40,
+      "exact_duplicates_skipped": 0,
+      "prompt_echoes_skipped": 1,
+      "errors_or_timeouts": 0
+    },
+    "click": {
+      "remote": "https://github.com/pallets/click.git",
+      "commit_sha": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0",
+      "files_queried": 5,
+      "unique_claims": 40,
+      "exact_duplicates_skipped": 0,
+      "prompt_echoes_skipped": 2,
+      "errors_or_timeouts": 0
+    }
+  }
+}
