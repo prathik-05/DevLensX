@@ -11,6 +11,7 @@ Exposes endpoints for:
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field
@@ -64,6 +65,14 @@ app = FastAPI(
     description="Evidence-Verified Software Engineering Intelligence Platform API",
     version="1.0.0",
     lifespan=lifespan,
+)
+
+# Local-first: there is no login, so only answer requests addressed to this machine
+# (this also blocks DNS-rebinding pages in the user's browser).
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=[h.strip() for h in os.environ.get(
+        "DEVLENSX_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if h.strip()],
 )
 
 # Enable CORS for frontend integration with exact allowed origins (W3C credentials compliance)
@@ -199,7 +208,7 @@ class AnalyzeRequest(BaseModel):
     inject_hallucination: Optional[bool] = False
 
     def get_target_path(self) -> str:
-        return (self.repo_path or self.source or "eval_repos/sample-repo").strip()
+        return (self.repo_path or self.source or "").strip()
 
 
 class RetrievalRequest(BaseModel):
@@ -226,80 +235,22 @@ def analyze_repository(req: AnalyzeRequest):
     _obs_ctx = ObservabilityContext(request_id=get_request_id())
     emit_event("analysis_started", context=_obs_ctx, extra={"repo_path": repo_path})
 
-    # Auto-clone GitHub/GitLab/BitBucket URL, owner/repo slug, or resolve local path
-    clean_input = repo_path.strip().rstrip("/")
-    if clean_input.startswith("http://") or clean_input.startswith("https://") or clean_input.endswith(".git") or (
-        "/" in clean_input and not Path(clean_input).exists() and not clean_input.startswith("/") and not clean_input.startswith("\\") and ":" not in clean_input
-    ):
-        if clean_input.startswith("http://") or clean_input.startswith("https://") or clean_input.endswith(".git"):
-            url_to_clone = clean_input
-            repo_name = Path(clean_input).stem.replace(".git", "")
-        else:
-            url_to_clone = f"https://github.com/{clean_input}.git"
-            repo_name = clean_input.split("/")[-1].replace(".git", "")
-
-        target_dir = Path("eval_repos") / repo_name
-        is_empty = not target_dir.exists() or not any(target_dir.iterdir())
-        if is_empty:
-            target_dir.parent.mkdir(parents=True, exist_ok=True)
-            print(f"[+] Auto-cloning repository from {url_to_clone} into {target_dir}...")
-            try:
-                import git
-                git.Repo.clone_from(url_to_clone, str(target_dir), depth=1)
-            except Exception:
-                try:
-                    import subprocess
-                    subprocess.run(["git", "clone", "--depth", "1", url_to_clone, str(target_dir)], check=True)
-                except Exception as clone_err:
-                    print(f"[-] Auto-clone failed: {clone_err}")
-        if target_dir.exists() and any(target_dir.iterdir()):
-            repo_path = str(target_dir)
-    elif not Path(repo_path).exists() or not any(Path(repo_path).iterdir()):
-        alt_path = Path("eval_repos") / repo_path
-        alt_base = Path("eval_repos") / Path(repo_path).name
-        if alt_path.exists() and any(alt_path.iterdir()):
-            repo_path = str(alt_path)
-        elif alt_base.exists() and any(alt_base.iterdir()):
-            repo_path = str(alt_base)
-        elif Path("sample_repo").exists():
-            repo_path = "sample_repo"
+    from devlensx.core.repo_source import RepoSourceError, resolve_repo
+    try:
+        repo_path = resolve_repo(repo_path)
+    except RepoSourceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
     t_start = time.perf_counter()
-
-    # Early validation: ensure repo path exists and contains files before any pipeline stage
-    _resolved = Path(repo_path)
-    if not _resolved.exists():
-        return {
-            "repository": repo_path,
-            "status_message": f"Repository path not found: '{repo_path}'. Check the path or URL and try again.",
-            "repo_summary": {"language": "Unknown", "framework": "None"},
-            "parse_stats": {"files_parsed": 0},
-            "timing_metrics": {"total_execution_ms": 0},
-            "repository_intelligence_score": None,
-            "top_engineering_recommendations": [],
-            "total_verified_findings": 0,
-        }
-    try:
-        _has_files = any(_resolved.iterdir())
-    except Exception:
-        _has_files = False
-    if not _has_files:
-        return {
-            "repository": repo_path,
-            "status_message": f"Repository directory is empty: '{repo_path}'. Nothing to analyze.",
-            "repo_summary": {"language": "Unknown", "framework": "None"},
-            "parse_stats": {"files_parsed": 0},
-            "timing_metrics": {"total_execution_ms": 0},
-            "repository_intelligence_score": None,
-            "top_engineering_recommendations": [],
-            "total_verified_findings": 0,
-        }
 
     # Stages 1-3: Repository Intelligence Engine (parse, graph, retrieval index)
     try:
         intelligence = RepositoryIntelligenceEngine().analyze(repo_path)
         model = intelligence.model
-    except Exception as exc:
+        if not model.get("stats", {}).get("files_parsed"):
+            raise HTTPException(status_code=422, detail="No supported source files could be parsed in this repository.")
+    except HTTPException:
+        raise
         t_total = round((time.perf_counter() - t_start) * 1000, 2)
         return {
             "repository": repo_path,

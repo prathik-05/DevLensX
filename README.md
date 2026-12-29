@@ -181,3 +181,14 @@ Run multi-container production stack via Docker Compose:
 ```bash
 docker-compose up --build
 ```
+
+---
+
+## Running locally
+
+DevLensX is a local tool with no login. Keep it bound to `127.0.0.1`; do not expose it to a network.
+Enter an `https://` repository URL, `owner/repo`, or a local folder. Cloned repositories are updated each time you analyze them.
+
+## License
+
+Apache License 2.0. See `LICENSE`.

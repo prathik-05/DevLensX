@@ -37,7 +37,15 @@ export const DocsPage: React.FC<DocsPageProps> = ({ repoName, onNavigateTab }) =
 
   useEffect(() => {
     async function loadWiki() {
-      const data = await fetchLivingWiki(repoName);
+      setActionError(null);
+      setWikiData(null);
+      let data: any;
+      try {
+        data = await fetchLivingWiki(repoName);
+      } catch (err: any) {
+        setActionError(err.message);
+        return;
+      }
       setWikiData(data);
       if (data?.navigation_tree && data.navigation_tree.length > 0) {
         setActiveSectionId(data.navigation_tree[0].id);
@@ -138,6 +146,9 @@ export const DocsPage: React.FC<DocsPageProps> = ({ repoName, onNavigateTab }) =
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
+      {actionError && !wikiData && (
+        <div className="p-4 rounded-xl border border-rose-800 text-sm text-rose-300" role="alert">{actionError}</div>
+      )}
       {/* Top Header Card */}
       <div className="bg-[#111827] p-6 rounded-2xl border border-slate-800 shadow-xl">
         <div className="flex items-center justify-between">

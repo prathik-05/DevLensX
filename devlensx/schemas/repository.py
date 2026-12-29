@@ -32,7 +32,7 @@ class AnalyzeRequest(BaseModel):
     inject_hallucination: Optional[bool] = False
 
     def get_target_path(self) -> str:
-        return (self.repo_path or self.source or "eval_repos/sample-repo").strip()
+        return (self.repo_path or self.source or "").strip()
 
 
 class FindingResponse(BaseModel):
