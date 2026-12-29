@@ -18,7 +18,12 @@ MAX_EXTRACTED_FILES = 2000                   # 2,000 files limit
 MAX_SINGLE_FILE_BYTES = 10 * 1024 * 1024    # 10 MB limit per file
 
 # Authentication & Security
-JWT_SECRET = os.environ.get("JWT_SECRET", "devlensx_secret_key_change_in_production_987654321")
+_DEFAULT_JWT_SECRET = "devlensx_secret_key_change_in_production_987654321"
+JWT_SECRET = os.environ.get("JWT_SECRET", _DEFAULT_JWT_SECRET)
+if os.environ.get("DEVLENSX_ENV", os.environ.get("ENV", "")).lower() == "production" and (
+    not JWT_SECRET or JWT_SECRET == _DEFAULT_JWT_SECRET or len(JWT_SECRET) < 32
+):
+    raise RuntimeError("Production requires a strong JWT_SECRET (>=32 chars) via environment variable.")
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 Days
 

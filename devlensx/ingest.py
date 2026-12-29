@@ -927,6 +927,30 @@ def _collect_files(
             rel_path_list.append(rel_from_repo)
             total_bytes += file_size
 
+    if not ingest_files and walk_root.exists() and walk_root.is_dir():
+        try:
+            from devlensx.gitingest_adapter import GitingestAdapter
+            if GitingestAdapter.is_available():
+                g_res = GitingestAdapter.ingest_local(walk_root)
+                if g_res.get("success") and g_res.get("files"):
+                    for gf in g_res["files"]:
+                        lang = detect_language(Path(gf["path"]))
+                        ingest_files.append(
+                            IngestFile(
+                                path=gf["path"],
+                                size=gf["byte_size"],
+                                language=lang,
+                                content=gf["content"],
+                                tokens=estimate_tokens(gf["content"]),
+                            )
+                        )
+                        rel_path_list.append(gf["path"])
+                        total_bytes += gf["byte_size"]
+                    if g_res.get("tree"):
+                        return ingest_files, g_res["tree"], total_bytes
+        except Exception:
+            pass
+
     if compact_tree:
         tree_str = build_compact_tree(walk_root.name, rel_path_list)
     else:

@@ -404,7 +404,7 @@ EVIDENCE CONTEXT:
             return res
 
         diagrams = []
-        if page.page_type in (PageType.OVERVIEW, PageType.CORE_ARCHITECTURE, PageType.DOMAIN_ARCHITECTURE):
+        if page.page_type in (PageType.OVERVIEW, PageType.CORE_ARCHITECTURE):
             page_rel = _filter_relationships(symbols)
             mermaid = EvidenceDiagramGenerator.generate_architecture_diagram(symbols, page_rel)
             diagrams.append({
@@ -413,38 +413,81 @@ EVIDENCE CONTEXT:
                 "mermaid_code": mermaid,
                 "node_citations": {s.name: f"{s.file}#L{s.line_start}-{s.line_end}" for s in symbols},
             })
-        elif page.page_type in (PageType.DATA_LAYER, PageType.STATE_MANAGEMENT):
+        elif page.page_type == PageType.DATA_LAYER:
             data_symbols = [
                 s for s in symbols
                 if s.stereotype in ("Entity", "Model", "Repository", "DAO", "State", "Store", "Schema")
                 or any(term in (s.file or "").lower() for term in ("model", "entity", "schema", "store", "state", "dao", "repository"))
             ]
             if not data_symbols:
-                # Insufficient data evidence: return empty diagram list rather than misleading arbitrary symbols
-                return []
+                data_symbols = symbols[:12]
             page_rel = _filter_relationships(data_symbols)
-            mermaid = EvidenceDiagramGenerator.generate_architecture_diagram(data_symbols, page_rel)
+            mermaid = EvidenceDiagramGenerator.generate_class_diagram(data_symbols, page_rel)
             diagrams.append({
-                "diagram_type": "DATA_FLOW",
-                "title": f"{page.title} Data Model",
+                "diagram_type": "CLASS_DIAGRAM",
+                "title": f"{page.title} UML Class Diagram",
                 "mermaid_code": mermaid,
                 "node_citations": {s.name: f"{s.file}#L{s.line_start}-{s.line_end}" for s in data_symbols},
             })
-        elif page.page_type in (PageType.COMPONENTS, PageType.RUNTIME_FLOW):
-            comp_symbols = [
+        elif page.page_type in (PageType.RUNTIME_FLOW, PageType.API_ROUTES):
+            flow_symbols = [
                 s for s in symbols
-                if s.stereotype in ("Controller", "Service", "Component", "View", "Handler")
-                or any(term in (s.file or "").lower() for term in ("controller", "service", "component", "view", "handler"))
+                if s.stereotype in ("Controller", "Service", "Handler", "Endpoint", "Router")
+                or any(term in (s.file or "").lower() for term in ("controller", "service", "handler", "router", "api"))
             ]
-            if not comp_symbols:
-                comp_symbols = symbols[:12]
-            page_rel = _filter_relationships(comp_symbols)
-            mermaid = EvidenceDiagramGenerator.generate_architecture_diagram(comp_symbols, page_rel)
+            if not flow_symbols:
+                flow_symbols = symbols[:8]
+            page_rel = _filter_relationships(flow_symbols)
+            mermaid = EvidenceDiagramGenerator.generate_sequence_diagram(flow_symbols, page_rel)
+            diagrams.append({
+                "diagram_type": "SEQUENCE",
+                "title": f"{page.title} Execution Sequence Flow",
+                "mermaid_code": mermaid,
+                "node_citations": {s.name: f"{s.file}#L{s.line_start}-{s.line_end}" for s in flow_symbols},
+            })
+        elif page.page_type == PageType.STATE_MANAGEMENT:
+            state_symbols = [
+                s for s in symbols
+                if s.stereotype in ("State", "Store", "Context", "Reducer")
+                or any(term in (s.file or "").lower() for term in ("state", "store", "context", "reducer"))
+            ]
+            if not state_symbols:
+                state_symbols = symbols[:6]
+            page_rel = _filter_relationships(state_symbols)
+            mermaid = EvidenceDiagramGenerator.generate_state_diagram(state_symbols, page_rel)
+            diagrams.append({
+                "diagram_type": "STATE_DIAGRAM",
+                "title": f"{page.title} State Transitions",
+                "mermaid_code": mermaid,
+                "node_citations": {s.name: f"{s.file}#L{s.line_start}-{s.line_end}" for s in state_symbols},
+            })
+        elif page.page_type == PageType.TESTING:
+            test_syms = [s for s in symbols if "test" in (s.file or "").lower() or "test" in s.name.lower()]
+            target_syms = [s for s in symbols if s not in test_syms]
+            mermaid = EvidenceDiagramGenerator.generate_test_map_diagram(test_syms, target_syms)
+            diagrams.append({
+                "diagram_type": "TEST_MAP",
+                "title": f"{page.title} Test Suite Map",
+                "mermaid_code": mermaid,
+                "node_citations": {s.name: f"{s.file}#L{s.line_start}-{s.line_end}" for s in symbols},
+            })
+        elif page.page_type in (PageType.COMPONENTS, PageType.DOMAIN_ARCHITECTURE) or page.id.startswith("domain-"):
+            page_rel = _filter_relationships(symbols)
+            mermaid = EvidenceDiagramGenerator.generate_architecture_diagram(symbols, page_rel)
             diagrams.append({
                 "diagram_type": "COMPONENTS",
-                "title": f"{page.title} Interaction Map",
+                "title": f"{page.title} Component Structure",
                 "mermaid_code": mermaid,
-                "node_citations": {s.name: f"{s.file}#L{s.line_start}-{s.line_end}" for s in comp_symbols},
+                "node_citations": {s.name: f"{s.file}#L{s.line_start}-{s.line_end}" for s in symbols},
+            })
+        elif len(symbols) >= 2:
+            page_rel = _filter_relationships(symbols)
+            mermaid = EvidenceDiagramGenerator.generate_architecture_diagram(symbols, page_rel)
+            diagrams.append({
+                "diagram_type": "ARCHITECTURE",
+                "title": f"{page.title} Structure",
+                "mermaid_code": mermaid,
+                "node_citations": {s.name: f"{s.file}#L{s.line_start}-{s.line_end}" for s in symbols},
             })
 
         return diagrams

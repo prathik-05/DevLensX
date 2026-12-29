@@ -1,0 +1,9 @@
+{
+  "name": "devlensx",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix web run build",
+    "deploy:vercel": "vercel --prod"
+  }
+}

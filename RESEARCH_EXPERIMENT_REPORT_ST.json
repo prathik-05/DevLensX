@@ -1,0 +1,765 @@
+{
+  "experiment_timestamp": "2026-12-27T08:19:41Z",
+  "execution_mode": "DETERMINISTIC_MUTATION_BENCHMARK",
+  "git_commit": "4604706",
+  "seed": 42,
+  "dataset_sha256": "df44e231946ce03c",
+  "elapsed_seconds": 288.111,
+  "embedding_backend": "sentence-transformers:all-MiniLM-L6-v2",
+  "static_analyzers_available": {
+    "semgrep": false,
+    "ast_grep": true
+  },
+  "research_question": "Can deterministic claim-level verification over repository AST/graph evidence improve precision and reduce unsupported acceptance compared with unverified baseline, vector-only, and hybrid retrieval?",
+  "conclusion": "Computed on 98 real + mutation-injected claims across 3 repositories (mode=DETERMINISTIC_MUTATION_BENCHMARK, backend=sentence-transformers:all-MiniLM-L6-v2): Precision moved from 39.8% (A) / 46.2% (C) to 100.0% (E), while unsupported acceptance dropped from 60.2% (A) to 0.0% (E).",
+  "total_benchmark_cases": 98,
+  "repositories_evaluated": [
+    "battleship-python",
+    "sp-portfolio",
+    "spring-petclinic"
+  ],
+  "conditions": {
+    "Condition A": {
+      "confusion_matrix": {
+        "tp": 39,
+        "fp": 59,
+        "tn": 0,
+        "fn": 0
+      },
+      "verified_claim_precision": 0.398,
+      "precision_ci95": [
+        0.3067,
+        0.497
+      ],
+      "supported_claim_recall": 1.0,
+      "recall_ci95": [
+        0.9103,
+        1.0
+      ],
+      "overall_f1": 0.5693,
+      "false_rejection_rate": 0.0,
+      "frr_ci95": [
+        0.0,
+        0.0897
+      ],
+      "unsupported_acceptance_rate": 0.602,
+      "uar_ci95": [
+        0.503,
+        0.6933
+      ],
+      "specificity": 0.0,
+      "balanced_accuracy": 0.5,
+      "accuracy": 0.398,
+      "accepted_count": 98,
+      "total_claims": 98,
+      "name": "Condition A: Pass-Through Baseline (No Retrieval / No Verifier)"
+    },
+    "Condition B": {
+      "confusion_matrix": {
+        "tp": 23,
+        "fp": 25,
+        "tn": 34,
+        "fn": 16
+      },
+      "verified_claim_precision": 0.4792,
+      "precision_ci95": [
+        0.3447,
+        0.6167
+      ],
+      "supported_claim_recall": 0.5897,
+      "recall_ci95": [
+        0.4342,
+        0.7292
+      ],
+      "overall_f1": 0.5287,
+      "false_rejection_rate": 0.4103,
+      "frr_ci95": [
+        0.2708,
+        0.5658
+      ],
+      "unsupported_acceptance_rate": 0.5208,
+      "uar_ci95": [
+        0.3833,
+        0.6553
+      ],
+      "specificity": 0.5763,
+      "balanced_accuracy": 0.583,
+      "accuracy": 0.5816,
+      "accepted_count": 48,
+      "total_claims": 98,
+      "name": "Condition B: Vector-Only Retrieval (FAISS, No Verifier)"
+    },
+    "Condition C": {
+      "confusion_matrix": {
+        "tp": 30,
+        "fp": 35,
+        "tn": 24,
+        "fn": 9
+      },
+      "verified_claim_precision": 0.4615,
+      "precision_ci95": [
+        0.3459,
+        0.5815
+      ],
+      "supported_claim_recall": 0.7692,
+      "recall_ci95": [
+        0.6166,
+        0.8735
+      ],
+      "overall_f1": 0.5769,
+      "false_rejection_rate": 0.2308,
+      "frr_ci95": [
+        0.1265,
+        0.3834
+      ],
+      "unsupported_acceptance_rate": 0.5385,
+      "uar_ci95": [
+        0.4185,
+        0.6541
+      ],
+      "specificity": 0.4068,
+      "balanced_accuracy": 0.588,
+      "accuracy": 0.551,
+      "accepted_count": 65,
+      "total_claims": 98,
+      "name": "Condition C: Hybrid Retrieval (Exact + Vector + Graph RRF, No Verifier)"
+    },
+    "Condition D": {
+      "confusion_matrix": {
+        "tp": 30,
+        "fp": 0,
+        "tn": 59,
+        "fn": 9
+      },
+      "verified_claim_precision": 1.0,
+      "precision_ci95": [
+        0.8865,
+        1.0
+      ],
+      "supported_claim_recall": 0.7692,
+      "recall_ci95": [
+        0.6166,
+        0.8735
+      ],
+      "overall_f1": 0.8696,
+      "false_rejection_rate": 0.2308,
+      "frr_ci95": [
+        0.1265,
+        0.3834
+      ],
+      "unsupported_acceptance_rate": 0.0,
+      "uar_ci95": [
+        0.0,
+        0.1135
+      ],
+      "specificity": 1.0,
+      "balanced_accuracy": 0.8846,
+      "accuracy": 0.9082,
+      "accepted_count": 30,
+      "total_claims": 98,
+      "name": "Condition D: Condition C + ClaimVerifier (Strict 0.90, Direct Only)"
+    },
+    "Condition E": {
+      "confusion_matrix": {
+        "tp": 36,
+        "fp": 0,
+        "tn": 59,
+        "fn": 3
+      },
+      "verified_claim_precision": 1.0,
+      "precision_ci95": [
+        0.9036,
+        1.0
+      ],
+      "supported_claim_recall": 0.9231,
+      "recall_ci95": [
+        0.7968,
+        0.9735
+      ],
+      "overall_f1": 0.96,
+      "false_rejection_rate": 0.0769,
+      "frr_ci95": [
+        0.0265,
+        0.2032
+      ],
+      "unsupported_acceptance_rate": 0.0,
+      "uar_ci95": [
+        0.0,
+        0.0964
+      ],
+      "specificity": 1.0,
+      "balanced_accuracy": 0.9615,
+      "accuracy": 0.9694,
+      "accepted_count": 36,
+      "total_claims": 98,
+      "name": "Condition E: Condition D + Calibrated Abstention (0.65, Transitive + Negative Proofs)"
+    }
+  },
+  "mcnemar_significance": {
+    "Condition E vs Condition A": {
+      "b_ref_only": 3,
+      "c_new_only": 59,
+      "chi2": 48.7903,
+      "p_value": 0.0,
+      "significant_0_05": true
+    },
+    "Condition E vs Condition B": {
+      "b_ref_only": 0,
+      "c_new_only": 38,
+      "chi2": 36.0263,
+      "p_value": 0.0,
+      "significant_0_05": true
+    },
+    "Condition E vs Condition C": {
+      "b_ref_only": 0,
+      "c_new_only": 41,
+      "chi2": 39.0244,
+      "p_value": 0.0,
+      "significant_0_05": true
+    },
+    "Condition E vs Condition D": {
+      "b_ref_only": 0,
+      "c_new_only": 6,
+      "chi2": 4.1667,
+      "p_value": 0.041227,
+      "significant_0_05": true
+    }
+  },
+  "per_repository": {
+    "spring-petclinic": {
+      "claims_count": 40,
+      "classes_count": 435,
+      "edges_count": 38,
+      "conditions": {
+        "Condition A": {
+          "confusion_matrix": {
+            "tp": 18,
+            "fp": 22,
+            "tn": 0,
+            "fn": 0
+          },
+          "verified_claim_precision": 0.45,
+          "precision_ci95": [
+            0.3071,
+            0.6017
+          ],
+          "supported_claim_recall": 1.0,
+          "recall_ci95": [
+            0.8241,
+            1.0
+          ],
+          "overall_f1": 0.6207,
+          "false_rejection_rate": 0.0,
+          "frr_ci95": [
+            0.0,
+            0.1759
+          ],
+          "unsupported_acceptance_rate": 0.55,
+          "uar_ci95": [
+            0.3983,
+            0.6929
+          ],
+          "specificity": 0.0,
+          "balanced_accuracy": 0.5,
+          "accuracy": 0.45,
+          "accepted_count": 40,
+          "total_claims": 40
+        },
+        "Condition B": {
+          "confusion_matrix": {
+            "tp": 8,
+            "fp": 8,
+            "tn": 14,
+            "fn": 10
+          },
+          "verified_claim_precision": 0.5,
+          "precision_ci95": [
+            0.28,
+            0.72
+          ],
+          "supported_claim_recall": 0.4444,
+          "recall_ci95": [
+            0.2456,
+            0.6628
+          ],
+          "overall_f1": 0.4706,
+          "false_rejection_rate": 0.5556,
+          "frr_ci95": [
+            0.3372,
+            0.7544
+          ],
+          "unsupported_acceptance_rate": 0.5,
+          "uar_ci95": [
+            0.28,
+            0.72
+          ],
+          "specificity": 0.6364,
+          "balanced_accuracy": 0.5404,
+          "accuracy": 0.55,
+          "accepted_count": 16,
+          "total_claims": 40
+        },
+        "Condition C": {
+          "confusion_matrix": {
+            "tp": 15,
+            "fp": 14,
+            "tn": 8,
+            "fn": 3
+          },
+          "verified_claim_precision": 0.5172,
+          "precision_ci95": [
+            0.3443,
+            0.6861
+          ],
+          "supported_claim_recall": 0.8333,
+          "recall_ci95": [
+            0.6078,
+            0.9416
+          ],
+          "overall_f1": 0.6383,
+          "false_rejection_rate": 0.1667,
+          "frr_ci95": [
+            0.0584,
+            0.3922
+          ],
+          "unsupported_acceptance_rate": 0.4828,
+          "uar_ci95": [
+            0.3139,
+            0.6557
+          ],
+          "specificity": 0.3636,
+          "balanced_accuracy": 0.5985,
+          "accuracy": 0.575,
+          "accepted_count": 29,
+          "total_claims": 40
+        },
+        "Condition D": {
+          "confusion_matrix": {
+            "tp": 15,
+            "fp": 0,
+            "tn": 22,
+            "fn": 3
+          },
+          "verified_claim_precision": 1.0,
+          "precision_ci95": [
+            0.7961,
+            1.0
+          ],
+          "supported_claim_recall": 0.8333,
+          "recall_ci95": [
+            0.6078,
+            0.9416
+          ],
+          "overall_f1": 0.9091,
+          "false_rejection_rate": 0.1667,
+          "frr_ci95": [
+            0.0584,
+            0.3922
+          ],
+          "unsupported_acceptance_rate": 0.0,
+          "uar_ci95": [
+            0.0,
+            0.2039
+          ],
+          "specificity": 1.0,
+          "balanced_accuracy": 0.9167,
+          "accuracy": 0.925,
+          "accepted_count": 15,
+          "total_claims": 40
+        },
+        "Condition E": {
+          "confusion_matrix": {
+            "tp": 18,
+            "fp": 0,
+            "tn": 22,
+            "fn": 0
+          },
+          "verified_claim_precision": 1.0,
+          "precision_ci95": [
+            0.8241,
+            1.0
+          ],
+          "supported_claim_recall": 1.0,
+          "recall_ci95": [
+            0.8241,
+            1.0
+          ],
+          "overall_f1": 1.0,
+          "false_rejection_rate": 0.0,
+          "frr_ci95": [
+            0.0,
+            0.1759
+          ],
+          "unsupported_acceptance_rate": 0.0,
+          "uar_ci95": [
+            0.0,
+            0.1759
+          ],
+          "specificity": 1.0,
+          "balanced_accuracy": 1.0,
+          "accuracy": 1.0,
+          "accepted_count": 18,
+          "total_claims": 40
+        }
+      }
+    },
+    "sp-portfolio": {
+      "claims_count": 40,
+      "classes_count": 124,
+      "edges_count": 244,
+      "conditions": {
+        "Condition A": {
+          "confusion_matrix": {
+            "tp": 18,
+            "fp": 22,
+            "tn": 0,
+            "fn": 0
+          },
+          "verified_claim_precision": 0.45,
+          "precision_ci95": [
+            0.3071,
+            0.6017
+          ],
+          "supported_claim_recall": 1.0,
+          "recall_ci95": [
+            0.8241,
+            1.0
+          ],
+          "overall_f1": 0.6207,
+          "false_rejection_rate": 0.0,
+          "frr_ci95": [
+            0.0,
+            0.1759
+          ],
+          "unsupported_acceptance_rate": 0.55,
+          "uar_ci95": [
+            0.3983,
+            0.6929
+          ],
+          "specificity": 0.0,
+          "balanced_accuracy": 0.5,
+          "accuracy": 0.45,
+          "accepted_count": 40,
+          "total_claims": 40
+        },
+        "Condition B": {
+          "confusion_matrix": {
+            "tp": 15,
+            "fp": 14,
+            "tn": 8,
+            "fn": 3
+          },
+          "verified_claim_precision": 0.5172,
+          "precision_ci95": [
+            0.3443,
+            0.6861
+          ],
+          "supported_claim_recall": 0.8333,
+          "recall_ci95": [
+            0.6078,
+            0.9416
+          ],
+          "overall_f1": 0.6383,
+          "false_rejection_rate": 0.1667,
+          "frr_ci95": [
+            0.0584,
+            0.3922
+          ],
+          "unsupported_acceptance_rate": 0.4828,
+          "uar_ci95": [
+            0.3139,
+            0.6557
+          ],
+          "specificity": 0.3636,
+          "balanced_accuracy": 0.5985,
+          "accuracy": 0.575,
+          "accepted_count": 29,
+          "total_claims": 40
+        },
+        "Condition C": {
+          "confusion_matrix": {
+            "tp": 15,
+            "fp": 14,
+            "tn": 8,
+            "fn": 3
+          },
+          "verified_claim_precision": 0.5172,
+          "precision_ci95": [
+            0.3443,
+            0.6861
+          ],
+          "supported_claim_recall": 0.8333,
+          "recall_ci95": [
+            0.6078,
+            0.9416
+          ],
+          "overall_f1": 0.6383,
+          "false_rejection_rate": 0.1667,
+          "frr_ci95": [
+            0.0584,
+            0.3922
+          ],
+          "unsupported_acceptance_rate": 0.4828,
+          "uar_ci95": [
+            0.3139,
+            0.6557
+          ],
+          "specificity": 0.3636,
+          "balanced_accuracy": 0.5985,
+          "accuracy": 0.575,
+          "accepted_count": 29,
+          "total_claims": 40
+        },
+        "Condition D": {
+          "confusion_matrix": {
+            "tp": 15,
+            "fp": 0,
+            "tn": 22,
+            "fn": 3
+          },
+          "verified_claim_precision": 1.0,
+          "precision_ci95": [
+            0.7961,
+            1.0
+          ],
+          "supported_claim_recall": 0.8333,
+          "recall_ci95": [
+            0.6078,
+            0.9416
+          ],
+          "overall_f1": 0.9091,
+          "false_rejection_rate": 0.1667,
+          "frr_ci95": [
+            0.0584,
+            0.3922
+          ],
+          "unsupported_acceptance_rate": 0.0,
+          "uar_ci95": [
+            0.0,
+            0.2039
+          ],
+          "specificity": 1.0,
+          "balanced_accuracy": 0.9167,
+          "accuracy": 0.925,
+          "accepted_count": 15,
+          "total_claims": 40
+        },
+        "Condition E": {
+          "confusion_matrix": {
+            "tp": 18,
+            "fp": 0,
+            "tn": 22,
+            "fn": 0
+          },
+          "verified_claim_precision": 1.0,
+          "precision_ci95": [
+            0.8241,
+            1.0
+          ],
+          "supported_claim_recall": 1.0,
+          "recall_ci95": [
+            0.8241,
+            1.0
+          ],
+          "overall_f1": 1.0,
+          "false_rejection_rate": 0.0,
+          "frr_ci95": [
+            0.0,
+            0.1759
+          ],
+          "unsupported_acceptance_rate": 0.0,
+          "uar_ci95": [
+            0.0,
+            0.1759
+          ],
+          "specificity": 1.0,
+          "balanced_accuracy": 1.0,
+          "accuracy": 1.0,
+          "accepted_count": 18,
+          "total_claims": 40
+        }
+      }
+    },
+    "battleship-python": {
+      "claims_count": 18,
+      "classes_count": 34,
+      "edges_count": 3,
+      "conditions": {
+        "Condition A": {
+          "confusion_matrix": {
+            "tp": 3,
+            "fp": 15,
+            "tn": 0,
+            "fn": 0
+          },
+          "verified_claim_precision": 0.1667,
+          "precision_ci95": [
+            0.0584,
+            0.3922
+          ],
+          "supported_claim_recall": 1.0,
+          "recall_ci95": [
+            0.4385,
+            1.0
+          ],
+          "overall_f1": 0.2857,
+          "false_rejection_rate": 0.0,
+          "frr_ci95": [
+            0.0,
+            0.5615
+          ],
+          "unsupported_acceptance_rate": 0.8333,
+          "uar_ci95": [
+            0.6078,
+            0.9416
+          ],
+          "specificity": 0.0,
+          "balanced_accuracy": 0.5,
+          "accuracy": 0.1667,
+          "accepted_count": 18,
+          "total_claims": 18
+        },
+        "Condition B": {
+          "confusion_matrix": {
+            "tp": 0,
+            "fp": 3,
+            "tn": 12,
+            "fn": 3
+          },
+          "verified_claim_precision": 0.0,
+          "precision_ci95": [
+            0.0,
+            0.5615
+          ],
+          "supported_claim_recall": 0.0,
+          "recall_ci95": [
+            0.0,
+            0.5615
+          ],
+          "overall_f1": 0.0,
+          "false_rejection_rate": 1.0,
+          "frr_ci95": [
+            0.4385,
+            1.0
+          ],
+          "unsupported_acceptance_rate": 1.0,
+          "uar_ci95": [
+            0.4385,
+            1.0
+          ],
+          "specificity": 0.8,
+          "balanced_accuracy": 0.4,
+          "accuracy": 0.6667,
+          "accepted_count": 3,
+          "total_claims": 18
+        },
+        "Condition C": {
+          "confusion_matrix": {
+            "tp": 0,
+            "fp": 7,
+            "tn": 8,
+            "fn": 3
+          },
+          "verified_claim_precision": 0.0,
+          "precision_ci95": [
+            0.0,
+            0.3543
+          ],
+          "supported_claim_recall": 0.0,
+          "recall_ci95": [
+            0.0,
+            0.5615
+          ],
+          "overall_f1": 0.0,
+          "false_rejection_rate": 1.0,
+          "frr_ci95": [
+            0.4385,
+            1.0
+          ],
+          "unsupported_acceptance_rate": 1.0,
+          "uar_ci95": [
+            0.6457,
+            1.0
+          ],
+          "specificity": 0.5333,
+          "balanced_accuracy": 0.2667,
+          "accuracy": 0.4444,
+          "accepted_count": 7,
+          "total_claims": 18
+        },
+        "Condition D": {
+          "confusion_matrix": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 15,
+            "fn": 3
+          },
+          "verified_claim_precision": 0.0,
+          "precision_ci95": [
+            0.0,
+            0.0
+          ],
+          "supported_claim_recall": 0.0,
+          "recall_ci95": [
+            0.0,
+            0.5615
+          ],
+          "overall_f1": 0.0,
+          "false_rejection_rate": 1.0,
+          "frr_ci95": [
+            0.4385,
+            1.0
+          ],
+          "unsupported_acceptance_rate": 0.0,
+          "uar_ci95": [
+            0.0,
+            0.0
+          ],
+          "specificity": 1.0,
+          "balanced_accuracy": 0.5,
+          "accuracy": 0.8333,
+          "accepted_count": 0,
+          "total_claims": 18
+        },
+        "Condition E": {
+          "confusion_matrix": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 15,
+            "fn": 3
+          },
+          "verified_claim_precision": 0.0,
+          "precision_ci95": [
+            0.0,
+            0.0
+          ],
+          "supported_claim_recall": 0.0,
+          "recall_ci95": [
+            0.0,
+            0.5615
+          ],
+          "overall_f1": 0.0,
+          "false_rejection_rate": 1.0,
+          "frr_ci95": [
+            0.4385,
+            1.0
+          ],
+          "unsupported_acceptance_rate": 0.0,
+          "uar_ci95": [
+            0.0,
+            0.0
+          ],
+          "specificity": 1.0,
+          "balanced_accuracy": 0.5,
+          "accuracy": 0.8333,
+          "accepted_count": 0,
+          "total_claims": 18
+        }
+      }
+    }
+  },
+  "limitations": [
+    "Mutation-injected claims measure structural grounding recall/precision deterministically; they do not substitute for multi-annotator human evaluation of free-form LLM prose.",
+    "Live LLM generation (multi-model Gemini/GPT/Qwen comparison + Self-RAG baseline) requires configured provider API keys and should be evaluated separately."
+  ]
+}

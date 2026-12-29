@@ -241,13 +241,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ data: propData }) =>
           </div>
           <div className="text-left">
             <div
-              className="inline-flex items-center gap-2 px-3 py-1 rounded-sm text-xs font-bold font-mono tracking-wider border"
-              style={{ background: grade.bg, color: grade.color, borderColor: grade.border, boxShadow: grade.glow !== 'none' ? grade.glow : undefined }}
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-md text-xs font-bold font-mono tracking-wider border"
+              style={
+                data?.repository_intelligence_score?.score_confidence === 'LOW_UNVERIFIED'
+                  ? { background: 'rgba(245,158,11,0.14)', color: '#f59e0b', borderColor: 'rgba(245,158,11,0.45)' }
+                  : { background: grade.bg, color: grade.color, borderColor: grade.border, boxShadow: grade.glow !== 'none' ? grade.glow : undefined }
+              }
             >
-              GRADE {grade.grade} · {grade.label.toUpperCase()}
+              {data?.repository_intelligence_score?.score_confidence === 'LOW_UNVERIFIED'
+                ? 'NEEDS REVIEW · UNVERIFIED'
+                : `GRADE ${grade.grade} · ${grade.label.toUpperCase()}`}
             </div>
-            <p className="text-[11px] font-mono mt-2 max-w-[180px] leading-relaxed text-slate-400">
-              {score !== null && score >= 80 ? 'Healthy codebase — keep the current layering and keep evidence coverage high.' : score !== null && score >= 60 ? 'Solid, with clear next improvements below.' : 'Needs attention — weakest sub-scores point to the highest-leverage fixes.'}
+            <p className="text-[11px] font-mono mt-2 max-w-[230px] leading-relaxed text-slate-400">
+              {data?.repository_intelligence_score?.grade_note || (score !== null && score >= 80 ? 'Healthy codebase — keep the current layering and keep evidence coverage high.' : score !== null && score >= 60 ? 'Solid, with clear next improvements below.' : 'Needs attention — weakest sub-scores point to the highest-leverage fixes.')}
             </p>
           </div>
         </div>

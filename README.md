@@ -141,7 +141,8 @@ web/src/
 Create a `.env` file in the project root:
 ```ini
 DATABASE_URL=sqlite:///./devlensx.db
-JWT_SECRET=devlensx_production_secret_key_987654321
+# Generate a unique secret: python -c "import secrets; print(secrets.token_urlsafe(32))"
+JWT_SECRET=<REPLACE_WITH_STRONG_RANDOM_SECRET>
 
 # Unified LLM Provider Keys (Provide AT LEAST ONE key below)
 LLM_PROVIDER=auto

@@ -377,9 +377,10 @@ class CriticAgent:
 
             # Adversarial Check I: Change Impact / Blast Radius Claim Count (Deduplicated & Scoped)
             elif category in ("Change Impact", "Blast Radius", "Coupling") or "BLAST RADIUS" in title_claim.upper() or "COUPLING" in title_claim.upper():
-                claimed_impact_match = re.search(r'(\d+)\s+dependent', title_claim, re.IGNORECASE)
-                if claimed_impact_match:
-                    claimed_count = int(claimed_impact_match.group(1))
+                claimed_impact_match = re.search(r'(\d+)\s+(?:dependent|component)', title_claim, re.IGNORECASE)
+                ev_dep_count = evidence.get("incoming_dependents")
+                if claimed_impact_match or isinstance(ev_dep_count, int):
+                    claimed_count = int(claimed_impact_match.group(1)) if claimed_impact_match else int(ev_dep_count)
                     deduped_impact = []
                     seen_nodes = set()
                     for node in impact_res:
@@ -411,24 +412,27 @@ class CriticAgent:
         is_security = category in ("Hardcoded Secret", "Secret", "Credential Leak", "Access Key", "API Security", "Semgrep Violation")
         is_impact = category in ("Change Impact", "Blast Radius")
 
-        # Source 3: Semgrep Ground Truth Check & Rule-Aware Execution Status
+        # Source 3: Independent Static Analyzer Ground Truth Check (Semgrep or ast-grep fallback)
         semgrep_check = False
+        has_semgrep = shutil.which("semgrep") is not None
+        has_astgrep = any(shutil.which(b) is not None for b in ("ast-grep", "sg", "ast-grep.cmd"))
+        static_analyzer_used = "semgrep" if has_semgrep else ("ast-grep" if has_astgrep else "none")
         if is_arch_or_maintain or is_impact:
             semgrep_status = "NOT_APPLICABLE"
-            semgrep_details = "Rule-aware: Semgrep static analyzer is not applicable to architectural smell or graph topology."
+            semgrep_details = "Rule-aware: Static pattern analyzer is not applicable to architectural smell or graph topology."
             semgrep_applicable = False
-        elif shutil.which("semgrep") is None:
+        elif not has_semgrep and not has_astgrep:
             semgrep_status = "UNAVAILABLE"
-            semgrep_details = "Semgrep binary not installed on host."
+            semgrep_details = "Neither Semgrep nor ast-grep binary is installed on host."
             semgrep_applicable = True
-        elif category == "Semgrep Violation" or evidence.get("semgrep_confirmed") is True:
+        elif category in ("Semgrep Violation", "Structural Violation") or evidence.get("semgrep_confirmed") is True or evidence.get("astgrep_confirmed") is True:
             semgrep_check = True
             semgrep_status = "VERIFIED"
-            semgrep_details = "Semgrep Ground Truth Match: Rule violation confirmed by static analysis engine."
+            semgrep_details = f"Static Analyzer Ground Truth Match ({static_analyzer_used}): Rule violation confirmed."
             semgrep_applicable = True
         else:
             semgrep_status = "INFERRED"
-            semgrep_details = "Semgrep scan executed: No static rule violations reported for this claim."
+            semgrep_details = f"Static analyzer ({static_analyzer_used}) available: No static rule violations reported for this claim."
             semgrep_applicable = True
 
         # Graph check applicability
@@ -514,7 +518,7 @@ class CriticAgent:
             "evidence_trail": {
                 "graph_check": {"passed": graph_check, "status": graph_status, "details": graph_details},
                 "ast_check": {"passed": ast_check, "status": ast_status, "details": ast_details},
-                "semgrep_check": {"passed": semgrep_check, "status": semgrep_status, "details": semgrep_details},
+                "semgrep_check": {"passed": semgrep_check, "status": semgrep_status, "details": semgrep_details, "analyzer": static_analyzer_used},
                 "structural_check": {"passed": structural_check, "status": structural_status, "details": structural_details}
             }
         }

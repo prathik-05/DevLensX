@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, PanelLeft, PanelRight, Layers, FolderGit2, GitBranch } from 'lucide-react';
+import { Search, PanelLeft, PanelRight, Layers, GitBranch } from 'lucide-react';
 import { getCommandActions, searchPages } from '../pages/registry';
 import { useAppStore } from '../store';
 import { useWorkspaceContext } from '../workspaceContext';
@@ -26,7 +26,6 @@ export const Header: React.FC<HeaderProps> = ({
   const analysisId = useAppStore(s => s.analysisId);
 
   const {
-    workspace_name,
     repository_id,
     analysis_run_id,
     commit_hash,
@@ -175,8 +174,8 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <>
-      <header className="border-b border-black dark:border-[#222328] px-4 py-2.5 dl-flex-between sticky top-0 z-40 bg-white dark:bg-[#0c0d10] shadow-[0_2px_0_0_#000000] dark:shadow-none">
-        <div className="dl-flex-gap-3 items-center">
+      <header className="border-b border-black dark:border-[#222328] px-4 h-14 flex items-center justify-between gap-3 sticky top-0 z-40 bg-white/95 dark:bg-[#0c0d10]/95 backdrop-blur-md">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             onClick={onToggleSidebar}
             className="p-1.5 border border-black dark:border-[#2a2b32] bg-white dark:bg-[#141519] hover:bg-neutral-100 dark:hover:bg-[#1c1d24] text-black dark:text-zinc-200 shadow-[2px_2px_0px_0px_#000000] dark:shadow-none active:translate-x-[1px] active:translate-y-[1px] transition-all"
@@ -199,31 +198,31 @@ export const Header: React.FC<HeaderProps> = ({
                 title="Triangle"
               />
             </div>
-            <span className="font-sans text-xs font-black tracking-wider text-black dark:text-white uppercase">
-              DEVLENSX://CORE
+            <span className="font-sans text-xs font-bold tracking-wider text-black dark:text-white uppercase whitespace-nowrap">
+              DevLensX
             </span>
           </button>
 
-          <div className="w-px h-5 bg-neutral-300 dark:bg-zinc-800 mx-1 hidden md:block" />
+          <div className="w-px h-5 bg-neutral-300 dark:bg-zinc-800 mx-0.5 hidden md:block shrink-0" />
 
-          {/* Clean Modern View Switcher Rail */}
-          <nav className="hidden lg:flex items-center gap-1 text-[11px] font-mono font-medium" aria-label="Quick navigation">
+          {/* Clean Single-Row Navigation Rail */}
+          <nav className="hidden lg:flex items-center gap-1 text-xs font-medium shrink-0" aria-label="Quick navigation">
             {[
-              { id: 'overview', label: '01 OVERVIEW' },
-              { id: 'wiki', label: '02 WIKI' },
-              { id: 'code-turtle', label: '03 CODE TURTLE' },
-              { id: 'changelog', label: '04 IMPACT' },
-              { id: 'evaluation', label: '05 EVAL' }
+              { id: 'overview', label: 'Overview' },
+              { id: 'wiki', label: 'Wiki' },
+              { id: 'code-turtle', label: 'Code Turtle' },
+              { id: 'changelog', label: 'Impact' },
+              { id: 'evaluation', label: 'Eval' }
             ].map(tab => {
               const isActive = activePage === tab.id || (tab.id === 'code-turtle' && activePage === 'code-rabbit');
               return (
                 <button
                   key={tab.id}
                   onClick={() => onNavigate(tab.id)}
-                  className={`px-2.5 py-1 text-xs transition-all border ${
+                  className={`px-2.5 py-1.5 rounded-md text-xs whitespace-nowrap transition-all ${
                     isActive
-                      ? 'border-black dark:border-cyan-500/50 bg-black text-white dark:bg-cyan-500/15 dark:text-cyan-300 shadow-[2px_2px_0px_0px_#000000] dark:shadow-[0_0_12px_rgba(6,182,212,0.15)] font-bold'
-                      : 'border-transparent text-neutral-600 dark:text-zinc-400 hover:text-black dark:hover:text-zinc-200 hover:bg-neutral-100 dark:hover:bg-zinc-800/60'
+                      ? 'bg-zinc-100 text-black dark:bg-cyan-500/15 dark:text-cyan-300 dark:ring-1 dark:ring-cyan-500/40 font-semibold'
+                      : 'text-neutral-600 dark:text-zinc-400 hover:text-black dark:hover:text-zinc-100 hover:bg-neutral-100 dark:hover:bg-zinc-800/60'
                   }`}
                 >
                   {tab.label}
@@ -232,65 +231,46 @@ export const Header: React.FC<HeaderProps> = ({
             })}
           </nav>
 
-          {/* Multi-Repo Federation Status & Selector */}
-          <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 bg-white dark:bg-[#11131a] border border-black dark:border-zinc-800/80 text-xs font-mono shadow-[2px_2px_0px_0px_#000000] dark:shadow-none ml-2">
-            <div className="flex items-center gap-1 text-neutral-500 dark:text-zinc-400">
-              <Layers className="w-3.5 h-3.5 text-blue-400" />
-              <span className="font-semibold text-black dark:text-zinc-200">
-                Workspace: {workspace_name || 'My Workspace'}
+          {/* Compact Multi-Repo Federation Status */}
+          <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-md bg-white dark:bg-[#14161e] border border-neutral-200 dark:border-zinc-800/80 text-xs font-mono whitespace-nowrap shrink-0 ml-1">
+            <Layers className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+            {repositories && repositories.length > 1 ? (
+              <select
+                value={repository_id || (repositories[0]?.repository_id ?? '')}
+                onChange={(e) => switchRepository && switchRepository(e.target.value)}
+                className="bg-transparent border-none text-xs font-semibold text-black dark:text-zinc-100 cursor-pointer focus:ring-0 p-0 max-w-[160px]"
+                aria-label="Select Repository"
+              >
+                {repositories.map((r: any) => (
+                  <option key={r.repository_id} value={r.repository_id} className="dark:bg-[#1a1b22]">
+                    {r.repo_name || r.repository_id}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="font-semibold text-black dark:text-zinc-100 truncate max-w-[160px]" title={repository_id || repoPath || 'No repository'}>
+                {repository_id || (repoPath ? repoPath.split(/[\\/]/).pop() : 'No repository')}
               </span>
-            </div>
-            <span className="text-neutral-300 dark:text-zinc-700">|</span>
-            <div className="flex items-center gap-1">
-              <FolderGit2 className="w-3.5 h-3.5 text-amber-400" />
-              <span className="text-neutral-500 dark:text-zinc-400">Repo:</span>
-              {repositories && repositories.length > 1 ? (
-                <select
-                  value={repository_id || (repositories[0]?.repository_id ?? '')}
-                  onChange={(e) => switchRepository && switchRepository(e.target.value)}
-                  className="bg-transparent border-none text-xs font-bold text-black dark:text-zinc-100 cursor-pointer focus:ring-0 p-0"
-                  aria-label="Select Repository"
-                >
-                  {repositories.map((r: any) => (
-                    <option key={r.repository_id} value={r.repository_id} className="dark:bg-[#1a1b22]">
-                      {r.repo_name || r.repository_id}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="font-bold text-black dark:text-zinc-100 truncate max-w-[150px]" title={repository_id || repoPath || 'No repository'}>
-                  {repository_id || (repoPath ? repoPath.split(/[\\/]/).pop() : 'No repository')}
-                </span>
-              )}
-            </div>
+            )}
             {(analysis_run_id || analysisId) && (
-              <>
-                <span className="text-neutral-300 dark:text-zinc-700">|</span>
-                <span className="text-[10px] text-neutral-600 dark:text-zinc-400 flex items-center gap-1" title={`Run: ${analysis_run_id || analysisId}`}>
-                  <span>Run:</span>
-                  <span className="text-emerald-400 font-mono font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/30">
-                    {(analysis_run_id || analysisId || '').slice(0, 10)}
-                  </span>
-                </span>
-              </>
+              <span className="text-[10px] text-emerald-400 font-mono font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/25 shrink-0" title={`Run: ${analysis_run_id || analysisId}`}>
+                {(analysis_run_id || analysisId || '').slice(0, 10)}
+              </span>
             )}
             {commit_hash && (
-              <>
-                <span className="text-neutral-300 dark:text-zinc-700">|</span>
-                <span className="text-[10px] text-neutral-500 dark:text-zinc-400" title={`Commit: ${commit_hash}`}>
-                  <GitBranch className="inline w-3 h-3 text-purple-400 mr-0.5" />
-                  {commit_hash.slice(0, 7)}
-                </span>
-              </>
+              <span className="text-[10px] text-neutral-500 dark:text-zinc-400 shrink-0" title={`Commit: ${commit_hash}`}>
+                <GitBranch className="inline w-3 h-3 text-purple-400 mr-0.5" />
+                {commit_hash.slice(0, 7)}
+              </span>
             )}
           </div>
         </div>
 
-        {/* Command Search Bar */}
-        <div className="relative flex-1 max-w-md mx-4">
+        {/* Clean Search Pill */}
+        <div className="relative shrink-0 w-44 sm:w-56">
           <button
             onClick={() => { setCmdOpen(true); setCmdQuery(''); setCmdSelected(0); }}
-            className="w-full pl-9 pr-12 py-1.5 text-left flex items-center gap-2 bg-white dark:bg-[#141519] border border-black dark:border-[#2a2b32] shadow-[2px_2px_0px_0px_#000000] dark:shadow-none rounded-none active:translate-x-[1px] active:translate-y-[1px] transition-all"
+            className="w-full px-3 py-1.5 text-left flex items-center justify-between gap-2 bg-neutral-100 dark:bg-[#14151b] border border-neutral-200 dark:border-[#2a2b34] rounded-lg hover:border-neutral-400 dark:hover:border-zinc-600 transition-colors"
             aria-label="Open command palette"
           >
             <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs text-black dark:text-zinc-400 font-bold">&gt;</span>

@@ -6,10 +6,9 @@ Caches generated documentation keyed to repository identity + analysis_run_id + 
 import os
 import json
 import hashlib
-import pickle
 from pathlib import Path
 from typing import Dict, Any, Optional
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, is_dataclass, asdict
 from datetime import datetime
 
 from devlensx.understanding.documentation.planner import DocumentationTree, DocumentationCacheKey
@@ -58,48 +57,57 @@ class DocumentationCache:
         return cache_key.to_string().replace("/", "_").replace(":", "_")
     
     def _get_cache_path(self, cache_key: DocumentationCacheKey) -> Path:
-        """Gets the cache file path for a key."""
+        """Gets the cache file path for a key (JSON only — avoids unsafe pickle deserialization)."""
         key_str = self._get_cache_key_str(cache_key)
-        return self.cache_dir / f"{key_str}.pkl"
-    
+        return self.cache_dir / f"{key_str}.json"
+
     def get(self, cache_key: DocumentationCacheKey) -> Optional[CacheEntry]:
-        """Retrieves cached documentation if it exists and is valid."""
+        """Retrieves cached documentation payload safely from JSON."""
         key_str = cache_key.to_string()
-        
+
         # Check index first
         if key_str not in self._index:
             return None
-        
+
         cache_path = self._get_cache_path(cache_key)
         if not cache_path.exists():
             # Index is stale
             del self._index[key_str]
             self._save_index()
             return None
-        
+
         # Verify commit hash matches (if available)
         index_entry = self._index[key_str]
         if cache_key.commit_hash and index_entry.get("commit_hash") != cache_key.commit_hash:
             return None  # Repository has changed
-        
+
         try:
-            with open(cache_path, "rb") as f:
-                entry = pickle.load(f)
-            return entry
+            with open(cache_path, "r", encoding="utf-8") as f:
+                return json.load(f)
         except Exception:
             # Corrupted cache
             self.invalidate(cache_key)
             return None
-    
+
     def set(self, entry: CacheEntry):
-        """Stores documentation in cache."""
+        """Stores documentation in cache as safe JSON (never pickle)."""
         key_str = entry.cache_key.to_string()
         cache_path = self._get_cache_path(entry.cache_key)
-        
+
+        def _json_default(obj: Any):
+            if is_dataclass(obj) and not isinstance(obj, type):
+                return asdict(obj)
+            if hasattr(obj, "to_dict"):
+                return obj.to_dict()
+            if hasattr(obj, "value"):
+                return obj.value
+            return str(obj)
+
         try:
-            with open(cache_path, "wb") as f:
-                pickle.dump(entry, f)
-            
+            payload = asdict(entry) if (is_dataclass(entry) and not isinstance(entry, type)) else entry
+            with open(cache_path, "w", encoding="utf-8") as f:
+                json.dump(payload, f, default=_json_default, indent=2)
+
             # Update index
             self._index[key_str] = {
                 "repository_id": entry.cache_key.repository_id,

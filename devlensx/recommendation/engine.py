@@ -173,9 +173,27 @@ class RecommendationEngine:
                 "evidence_trail": item.get("evidence_trail", {})
             })
 
+        total_candidates = len(verified_findings)
+        rejection_ratio = round(len(rejected) / total_candidates, 3) if total_candidates else 0.0
+        if files_parsed == 0 and parsed_symbols == 0:
+            score_confidence = "NO_DATA"
+            grade_note = "No source files parsed."
+        elif len(rejected) > 0 and len(rejected) >= max(3, len(verified) * 2):
+            score_confidence = "LOW_UNVERIFIED"
+            grade_note = f"{len(rejected)} of {total_candidates} candidate findings lacked full verification — manual review recommended before trusting high scores."
+        elif len(rejected) > 0:
+            score_confidence = "MEDIUM"
+            grade_note = f"{len(rejected)} candidate finding(s) rejected by fail-closed Critic."
+        else:
+            score_confidence = "HIGH"
+            grade_note = "All candidate findings verified with repository evidence."
+
         return {
             "repository_intelligence_score": {
                 "overall": overall_score,
+                "score_confidence": score_confidence,
+                "rejection_ratio": rejection_ratio,
+                "grade_note": grade_note,
                 "sub_scores": {
                     "architecture": architecture_score,
                     "security": security_score,

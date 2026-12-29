@@ -1,0 +1,143 @@
+{
+  "timestamp": "2026-12-29T11:11:04Z",
+  "total_claims": 115,
+  "repositories": [
+    "spring-petclinic",
+    "sp-portfolio",
+    "Employee-Management-REST-API"
+  ],
+  "ollama_model_used": null,
+  "llm_claims_count": 0,
+  "wrong_type_claims_count": 36,
+  "wrong_direction_claims_count": 18,
+  "missing_class_claims_count": 15,
+  "indexing_time_ms": {
+    "spring-petclinic": 1779.14,
+    "sp-portfolio": 2577.68,
+    "Employee-Management-REST-API": 1359.56
+  },
+  "dataset_sha256": "aa1b3cb6f6431a1f",
+  "comparison": {
+    "no_verifier": {
+      "confusion_matrix": {
+        "tp": 46,
+        "fp": 69,
+        "tn": 0,
+        "fn": 0
+      },
+      "verified_claim_precision": 0.4,
+      "precision_ci95": [
+        0.3151,
+        0.4914
+      ],
+      "supported_claim_recall": 1.0,
+      "recall_ci95": [
+        0.9229,
+        1.0
+      ],
+      "overall_f1": 0.5714,
+      "false_rejection_rate": 0.0,
+      "frr_ci95": [
+        0.0,
+        0.0771
+      ],
+      "unsupported_acceptance_rate": 0.6,
+      "uar_ci95": [
+        0.5086,
+        0.6849
+      ],
+      "specificity": 0.0,
+      "balanced_accuracy": 0.5,
+      "accuracy": 0.4,
+      "accepted_count": 115,
+      "total_claims": 115,
+      "avg_latency_ms_per_claim": 0.0
+    },
+    "old_verifier_pre_step1": {
+      "confusion_matrix": {
+        "tp": 46,
+        "fp": 36,
+        "tn": 33,
+        "fn": 0
+      },
+      "verified_claim_precision": 0.561,
+      "precision_ci95": [
+        0.4532,
+        0.6633
+      ],
+      "supported_claim_recall": 1.0,
+      "recall_ci95": [
+        0.9229,
+        1.0
+      ],
+      "overall_f1": 0.7188,
+      "false_rejection_rate": 0.0,
+      "frr_ci95": [
+        0.0,
+        0.0771
+      ],
+      "unsupported_acceptance_rate": 0.439,
+      "uar_ci95": [
+        0.3367,
+        0.5468
+      ],
+      "specificity": 0.4783,
+      "balanced_accuracy": 0.7391,
+      "accuracy": 0.687,
+      "accepted_count": 82,
+      "total_claims": 115,
+      "avg_latency_ms_per_claim": 0.2278
+    },
+    "fixed_strict_verifier": {
+      "confusion_matrix": {
+        "tp": 46,
+        "fp": 4,
+        "tn": 65,
+        "fn": 0
+      },
+      "verified_claim_precision": 0.92,
+      "precision_ci95": [
+        0.8116,
+        0.9685
+      ],
+      "supported_claim_recall": 1.0,
+      "recall_ci95": [
+        0.9229,
+        1.0
+      ],
+      "overall_f1": 0.9583,
+      "false_rejection_rate": 0.0,
+      "frr_ci95": [
+        0.0,
+        0.0771
+      ],
+      "unsupported_acceptance_rate": 0.08,
+      "uar_ci95": [
+        0.0315,
+        0.1884
+      ],
+      "specificity": 0.942,
+      "balanced_accuracy": 0.971,
+      "accuracy": 0.9652,
+      "accepted_count": 50,
+      "total_claims": 115,
+      "avg_latency_ms_per_claim": 6.6967
+    }
+  },
+  "mcnemar_fixed_vs_old": {
+    "b_ref_only": 0,
+    "c_new_only": 32,
+    "chi2": 30.0312,
+    "p_value": 0.0,
+    "significant_0_05": true
+  },
+  "mcnemar_fixed_vs_none": {
+    "b_ref_only": 0,
+    "c_new_only": 65,
+    "chi2": 63.0154,
+    "p_value": 0.0,
+    "significant_0_05": true
+  },
+  "blind_annotation_csv": "STEP2_150_CLAIMS_BLIND_ANNOTATION.csv",
+  "note": "Provisional labels in this JSON come from AST/graph ground truth + mutation rules. Replace with double-blind human consensus labels from STEP2_150_CLAIMS_BLIND_ANNOTATION.csv before submission."
+}

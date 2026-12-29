@@ -203,27 +203,27 @@ export const LandingPage: React.FC = () => {
           </div>
         </section>
 
-        {/* TELEMETRY WALL (SECTION 12 & 16) */}
+        {/* VERIFIED BENCHMARK TELEMETRY */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-white border-2 border-black p-5 relative shadow-[4px_4px_0px_0px_#000000] overflow-hidden">
             <div className="absolute top-0 right-0 w-16 h-16 bg-[#0284c7]/10 rounded-full -mr-8 -mt-8" />
-            <div className="font-sans text-3xl sm:text-4xl font-black text-[#0284c7] tracking-tight mb-1">1,284</div>
-            <div className="font-sans text-xs font-bold uppercase tracking-wider text-neutral-500">FILES INDEXED</div>
+            <div className="font-sans text-3xl sm:text-4xl font-black text-[#0284c7] tracking-tight mb-1">1,136</div>
+            <div className="font-sans text-xs font-bold uppercase tracking-wider text-neutral-500">FASTAPI FILES PARSED</div>
             <div className="mt-2 text-[11px] font-sans font-medium text-[#0284c7]">Java • TypeScript • Python AST</div>
           </div>
 
           <div className="bg-white border-2 border-black p-5 relative shadow-[4px_4px_0px_0px_#000000] overflow-hidden">
             <div className="absolute top-0 right-0 w-16 h-16 bg-[#059669]/10 rotate-12 -mr-8 -mt-8" />
-            <div className="font-sans text-3xl sm:text-4xl font-black text-[#059669] tracking-tight mb-1">98.7%</div>
-            <div className="font-sans text-xs font-bold uppercase tracking-wider text-neutral-500">GROUNDING ACCURACY</div>
-            <div className="mt-2 text-[11px] font-sans font-medium text-[#059669]">ClaimVerifier AST-bounded</div>
+            <div className="font-sans text-3xl sm:text-4xl font-black text-[#059669] tracking-tight mb-1">96.2%</div>
+            <div className="font-sans text-xs font-bold uppercase tracking-wider text-neutral-500">BALANCED ACCURACY</div>
+            <div className="mt-2 text-[11px] font-sans font-medium text-[#059669]">N=98 real + mutation benchmark</div>
           </div>
 
           <div className="bg-white border-2 border-black p-5 relative shadow-[4px_4px_0px_0px_#000000] overflow-hidden">
             <div className="absolute top-0 right-0 w-16 h-16 bg-[#c026d3]/10 -mr-8 -mt-8" style={{ clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)' }} />
-            <div className="font-sans text-3xl sm:text-4xl font-black text-[#c026d3] tracking-tight mb-1">0421</div>
-            <div className="font-sans text-xs font-bold uppercase tracking-wider text-neutral-500">AST SYMBOLS</div>
-            <div className="mt-2 text-[11px] font-sans font-medium text-[#c026d3]">Kùzu Graph Relations &amp; Triples</div>
+            <div className="font-sans text-3xl sm:text-4xl font-black text-[#c026d3] tracking-tight mb-1">5,257</div>
+            <div className="font-sans text-xs font-bold uppercase tracking-wider text-neutral-500">FASTAPI SYMBOLS</div>
+            <div className="mt-2 text-[11px] font-sans font-medium text-[#c026d3]">Kùzu Graph + Okapi BM25 + RRF</div>
           </div>
         </section>
 

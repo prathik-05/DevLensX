@@ -32,3 +32,8 @@ Discovery → parse → URM → Kuzu (graph) → FAISS (vectors) → RepositoryB
 - **D10.6**: Golden 33 cases
 - **D10.7**: Status model + UX states
 - **D10.8**: Observability (Event/Metric/Health + redaction + X-Request-ID)
+
+## Modern Stack Radar & Migration Path (2026)
+- **Graph Engine Risk (Kùzu → LadybugDB):** Upstream Kùzu (`0.11.3`) was archived in October 2025 following Apple's acquisition and no longer receives security patches. Plan migration to **LadybugDB** (open-source C++ columnar Cypher fork with Arrow/Parquet + native vector indexes) for long-term production hardening.
+- **Hybrid Code Retrieval (Implemented):** Exact symbol match + zero-dependency **Okapi BM25** (`search_bm25`, `k1=1.5, b=0.75`) + FAISS vector search (configurable via `DEVLENSX_ENABLE_ST=1` & `DEVLENSX_EMBEDDING_MODEL` for `BAAI/bge-m3`, `Qwen/Qwen3-Embedding-0.6B`, etc.) + graph neighbors, fused via weighted linear + **RRF** (`k=60`). Optional cross-encoder reranking via `DEVLENSX_ENABLE_RERANKER=1` & `DEVLENSX_RERANKER_MODEL` (default `BAAI/bge-reranker-base`).
+- **Parsing Precision Tiering:** Keep **Tree-sitter** (`0.25.2`) as the zero-build, incremental polyglot default + **`ast-grep`** as the installed deterministic static-analysis fallback when `semgrep` is unavailable; evaluate **SCIP** (`index.scip`) as an opt-in compiler-accurate cross-reference layer for monorepos requiring full type resolution.

@@ -169,7 +169,7 @@ const MermaidBlock: React.FC<{ code: string; onExpand?: () => void; isModal?: bo
   const [renderErr, setRenderErr] = useState(false);
   const idRef = useRef(`wiki-mermaid-${Math.random().toString(36).slice(2, 9)}`);
   const [themeTick, setThemeTick] = useState(0);
-  const [zoom, setZoom] = useState(1.0);
+  const [zoom, setZoom] = useState(isModal ? 1.25 : 1.0);
   const [showSource, setShowSource] = useState(false);
 
   useEffect(() => {
@@ -275,18 +275,18 @@ const MermaidBlock: React.FC<{ code: string; onExpand?: () => void; isModal?: bo
           </div>
         </div>
 
-        {/* Diagram Canvas with Zoom Transform */}
+        {/* Diagram Canvas: preserve readable natural SVG dimensions with scroll + zoom */}
         <div
-          className={`p-4 overflow-auto flex items-center justify-center transition-all ${
-            isModal ? 'min-h-[500px] max-h-[75vh]' : 'min-h-[260px] max-h-[560px]'
+          className={`p-4 overflow-auto transition-all ${
+            isModal ? 'h-[calc(92vh-120px)] w-full' : 'min-h-[280px] max-h-[540px]'
           }`}
-          style={{ cursor: zoom > 1 ? 'grab' : 'default' }}
+          style={{ cursor: 'grab' }}
         >
           <div
-            className="transition-transform duration-150 ease-out flex items-center justify-center w-full"
+            className="inline-block min-w-full transition-transform duration-150 ease-out [&_svg]:!max-w-none [&_svg]:!h-auto [&_svg]:min-h-[220px] [&_svg]:mx-auto"
             style={{
               transform: `scale(${zoom})`,
-              transformOrigin: 'center center',
+              transformOrigin: 'top left',
             }}
             role="figure"
             aria-label="Repository Architecture Diagram"
@@ -898,9 +898,9 @@ export const WikiView: React.FC = () => {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left: page tree */}
-        <aside className="lg:col-span-3 dl-panel p-3 rounded-sm font-mono text-xs space-y-2 max-h-[820px] overflow-y-auto">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Left: compact page tree */}
+        <aside className="lg:col-span-2 dl-panel p-2.5 rounded-lg font-mono text-xs space-y-2 max-h-[calc(100vh-180px)] lg:sticky lg:top-16 overflow-y-auto">
           <div className="dl-panel-label px-2 pb-1 border-b" style={{ borderColor: 'var(--dl-panel-border)' }}>Pages</div>
           <div className="space-y-1">
             {CATEGORY_ORDER.map(cat => {
@@ -934,8 +934,8 @@ export const WikiView: React.FC = () => {
           </div>
         </aside>
 
-        {/* Center: reading column */}
-        <main ref={contentRef} className="lg:col-span-6 dl-panel p-5 rounded-sm space-y-6 overflow-y-auto" style={{ maxHeight: 'calc(100vh - 220px)' }}>
+        {/* Center: spacious Apple-grade reading column */}
+        <main ref={contentRef} className="lg:col-span-7 dl-panel p-6 rounded-lg space-y-6 overflow-y-auto" style={{ maxHeight: 'calc(100vh - 180px)' }}>
           {!activePageContent ? (
             <div className="text-center py-12 text-xs font-mono" style={{ color: 'var(--dl-text-dim)' }}>Select a page from the left to read.</div>
           ) : (
@@ -1204,20 +1204,21 @@ export const WikiView: React.FC = () => {
         </aside>
       </div>
 
-      {/* Expanded diagram modal */}
+      {/* True fullscreen diagram modal */}
       {expandedDiagram && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6" style={{ background: 'rgba(0,0,0,0.85)' }} onClick={() => setExpandedDiagram(null)} role="dialog" aria-label="Expanded diagram">
-          <div className="bg-white dark:bg-[#0e1017] border border-slate-300 dark:border-neutral-700 p-4 sm:p-6 rounded-lg max-w-6xl w-full max-h-[92vh] overflow-hidden flex flex-col shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-200 dark:border-neutral-800">
-              <span className="font-bold text-xs font-mono uppercase text-slate-900 dark:text-white flex items-center gap-1.5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 backdrop-blur-sm" style={{ background: 'rgba(6,8,14,0.92)' }} onClick={() => setExpandedDiagram(null)} role="dialog" aria-label="Expanded diagram">
+          <div className="bg-white dark:bg-[#0e1017] border border-slate-300 dark:border-neutral-700 p-3 sm:p-4 rounded-xl w-[97vw] h-[94vh] overflow-hidden flex flex-col shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-slate-200 dark:border-neutral-800 shrink-0">
+              <span className="font-semibold text-xs font-mono uppercase text-slate-900 dark:text-white flex items-center gap-2">
                 <Layers className="w-4 h-4 text-sky-500" />
-                <span>Expanded Evidence Diagram View</span>
+                <span>Fullscreen Evidence Diagram</span>
+                <span className="text-[10px] font-normal text-slate-400 normal-case">Scroll to pan · Use zoom controls</span>
               </span>
-              <button onClick={() => setExpandedDiagram(null)} className="px-3 py-1 rounded bg-slate-200 dark:bg-neutral-800 hover:bg-slate-300 dark:hover:bg-neutral-700 text-xs font-mono font-bold text-slate-800 dark:text-slate-200 transition-colors" aria-label="Close expanded diagram">
+              <button onClick={() => setExpandedDiagram(null)} className="px-3 py-1 rounded-md bg-slate-200 dark:bg-neutral-800 hover:bg-slate-300 dark:hover:bg-neutral-700 text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 transition-colors" aria-label="Close expanded diagram">
                 Close ✕
               </button>
             </div>
-            <div className="flex-1 overflow-auto">
+            <div className="flex-1 overflow-hidden">
               <MermaidBlock code={expandedDiagram} isModal={true} />
             </div>
           </div>

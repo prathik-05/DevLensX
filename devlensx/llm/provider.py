@@ -451,6 +451,19 @@ class GroqProvider(_ChatCompletionsProvider):
         )
 
 
+class GLMProvider(_ChatCompletionsProvider):
+    """Zhipu AI / BigModel OpenAI-compatible provider (e.g. glm-5.3-flash / glm-4-flash)."""
+    _name = "GLMProvider"
+
+    def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None, base_url: Optional[str] = None):
+        super().__init__(
+            api_key=api_key if api_key is not None else (os.environ.get("ZHIPU_API_KEY") or os.environ.get("GLM_API_KEY", "")),
+            model=model or os.environ.get("GLM_MODEL") or os.environ.get("ZHIPU_MODEL", "glm-5.3-flash"),
+            base_url=base_url or os.environ.get("ZHIPU_BASE_URL", "https://open.bigmodel.cn/api/paas/v4"),
+            timeout=20,
+        )
+
+
 class OllamaProvider(_ChatCompletionsProvider):
     _name = "OllamaProvider"
 
@@ -635,6 +648,8 @@ def get_llm_provider(provider_name: str = "auto", api_key: Optional[str] = None)
         return GeminiProvider(api_key=api_key)
     if provider_name in ("openai", "chatgpt"):
         return OpenAIProvider(api_key=api_key)
+    if provider_name in ("glm", "zhipu", "glm-flash", "glm-5.3-flash"):
+        return GLMProvider(api_key=api_key)
     if provider_name == "openrouter":
         return OpenRouterProvider(api_key=api_key)
     if provider_name == "ollama":
@@ -656,6 +671,8 @@ def get_llm_provider(provider_name: str = "auto", api_key: Optional[str] = None)
             return OpenAIProvider(api_key=api_key)
         if os.environ.get("OPENROUTER_API_KEY"):
             return OpenRouterProvider(api_key=api_key)
+        if os.environ.get("ZHIPU_API_KEY") or os.environ.get("GLM_API_KEY"):
+            return GLMProvider(api_key=api_key)
         if os.environ.get("OLLAMA_URL") or os.environ.get("OLLAMA_BASE_URL"):
             return OllamaProvider()
         # Probe local Ollama if no cloud keys configured (zero-cost development default)

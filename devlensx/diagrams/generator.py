@@ -107,15 +107,27 @@ class DiagramGenerator:
         self.endpoints = self.model.get("endpoints", [])
         self.summary = self.model.get("repo_summary", {})
         self.primary_language = (self.summary.get("language") or "unknown").lower()
+        self._llm_provider_resolved = False
+        self._llm_provider = None
+        self._llm_cache_enabled = False
 
     # ------------------------------------------------------------------
     # Helper: AI narrative annotation (never hallucinates graph topology)
     # ------------------------------------------------------------------
     def _annotate_with_ai(self, diag: Diagram) -> None:
         """Enriches diagram description using configured AI provider without altering graph topology."""
+        import os
+        if os.getenv("DEVLENSX_DIAGRAM_AI_SUMMARY", "1") == "0":
+            return
         try:
             from devlensx.llm.provider import get_llm_provider
-            provider = get_llm_provider("auto")
+            if self._llm_cache_enabled:
+                if not self._llm_provider_resolved:
+                    self._llm_provider = get_llm_provider("auto")
+                    self._llm_provider_resolved = True
+                provider = self._llm_provider
+            else:
+                provider = get_llm_provider("auto")
             if provider and not provider.capabilities().get("offline"):
                 top_nodes = [n.label for n in diag.nodes[:6]]
                 prompt = (
@@ -846,14 +858,19 @@ class DiagramGenerator:
     # Generate all 6 diagram types
     # ------------------------------------------------------------------
     def generate_all(self) -> Dict[str, Diagram]:
-        return {
-            DiagramType.DEPENDENCY.value: self.generate_dependency_diagram(),
-            DiagramType.COMPONENT.value: self.generate_component_diagram(),
-            DiagramType.ARCHITECTURE.value: self.generate_architecture_diagram(),
-            DiagramType.CALL_GRAPH.value: self.generate_call_graph(),
-            DiagramType.DATA_FLOW.value: self.generate_data_flow_diagram(),
-            DiagramType.SEQUENCE.value: self.generate_sequence_diagram(),
-        }
+        prev = self._llm_cache_enabled
+        self._llm_cache_enabled = True
+        try:
+            return {
+                DiagramType.DEPENDENCY.value: self.generate_dependency_diagram(),
+                DiagramType.COMPONENT.value: self.generate_component_diagram(),
+                DiagramType.ARCHITECTURE.value: self.generate_architecture_diagram(),
+                DiagramType.CALL_GRAPH.value: self.generate_call_graph(),
+                DiagramType.DATA_FLOW.value: self.generate_data_flow_diagram(),
+                DiagramType.SEQUENCE.value: self.generate_sequence_diagram(),
+            }
+        finally:
+            self._llm_cache_enabled = prev
 
 
 def generate_all_diagrams(snapshot: SnapshotRecord, model: Dict[str, Any]) -> Dict[str, Diagram]:

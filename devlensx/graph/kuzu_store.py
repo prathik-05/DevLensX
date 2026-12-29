@@ -21,6 +21,10 @@ def qname(pkg, name):
 
 
 class KuzuGraphStore:
+    # shortcut: upstream Kuzu was archived in Oct 2025 (Apple acquisition); migrate to LadybugDB (Cypher/Arrow-compatible fork) for long-term security patches.
+    BACKEND_NAME = "kuzu"
+    BACKEND_MAINTENANCE_STATUS = "archived-2025-10"
+
     def __init__(self, db_path: Optional[str] = None):
         # db_path default collides — use per-analysis temp path to avoid cross-repo contamination
         if db_path is None:
@@ -472,7 +476,7 @@ class KuzuGraphStore:
             res = self.conn.execute(
                 """
                 MATCH (a:Class)-[r:DEPENDS_ON|EXTENDS|IMPLEMENTS]->(b:Class)
-                RETURN b.name AS target, b.stereotype AS stereotype, COUNT(a) AS incoming_deps
+                RETURN b.name AS target, b.stereotype AS stereotype, COUNT(DISTINCT a.name) AS incoming_deps
                 ORDER BY incoming_deps DESC
                 LIMIT $limit
                 """,

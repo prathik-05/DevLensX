@@ -141,7 +141,7 @@ class ArchitectureAgent:
                     "severity": "MEDIUM",
                     "class_name": item.get("class_name", ""),
                     "file": (matched or {}).get("file", ""),
-                    "claim": f"{item.get('class_name', '')} ({item.get('stereotype', '')}) is directly depended on by {item.get('incoming_dependents', 0)} components.",
+                    "claim": f"{item.get('class_name', '')} ({item.get('stereotype', '')}) is directly depended on by {item.get('incoming_dependents', 0)} dependents.",
                     "evidence": {
                         "incoming_dependents": item.get("incoming_dependents", 0),
                         "stereotype": item.get("stereotype", "")

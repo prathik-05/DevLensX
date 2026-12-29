@@ -1,0 +1,47 @@
+{
+  "timestamp": "2026-12-27T08:16:27Z",
+  "repository": "spring-petclinic",
+  "total_claims": 2,
+  "devlensx_claim_verifier": {
+    "confusion_matrix": {
+      "tp": 1,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0
+    },
+    "verified_claim_precision": 1.0,
+    "precision_ci95": [
+      0.2065,
+      1.0
+    ],
+    "supported_claim_recall": 1.0,
+    "recall_ci95": [
+      0.2065,
+      1.0
+    ],
+    "overall_f1": 1.0,
+    "false_rejection_rate": 0.0,
+    "frr_ci95": [
+      0.0,
+      0.7935
+    ],
+    "unsupported_acceptance_rate": 0.0,
+    "uar_ci95": [
+      0.0,
+      0.7935
+    ],
+    "specificity": 1.0,
+    "balanced_accuracy": 1.0,
+    "accuracy": 1.0,
+    "accepted_count": 1,
+    "total_claims": 2
+  },
+  "providers": {
+    "openai": {
+      "status": "PROVIDER_ERROR_ALL_FAILED",
+      "model": "gpt-4o-mini",
+      "errors": 2,
+      "reason": "All live API calls failed (e.g. HTTP 429 quota/rate limit); metrics omitted to avoid invalid data."
+    }
+  }
+}

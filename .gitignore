@@ -60,3 +60,4 @@ sample_repo/
 
 # Full runtime cache directories
 .devlensx-runtime/
+.gitnexus/

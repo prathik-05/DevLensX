@@ -40,7 +40,7 @@ DevLensX is organized around one core invariant: \textbf{the LLM is an interpret
     \item A description of the implemented platform, an internal regression baseline, and an explicit protocol for the empirical evaluation that remains to be done.
 \end{enumerate}
 
-We deliberately make no accuracy claims: Section~\ref{sec:implementation} reports only what the test suite establishes, and Section~\ref{sec:protocol} specifies the study needed to measure the approach.
+Section~\ref{sec:implementation} reports the implementation and regression baseline, Section~\ref{sec:protocol} reports the empirical evaluation, and the limitations section specifies the multi-annotator human study and live multi-LLM evaluation that remain to be completed.
 
 \section{Related Work}
 
@@ -328,7 +328,8 @@ Dual retrieval requires more infrastructure than a vector-only assistant. A sepa
 \section{Limitations and Threats to Validity}
 \begin{itemize}
     \item \textbf{Partial Ground-Truth Annotation:} While Apache Dubbo was fully annotated with ground-truth TP and FP labels, PetClinic and MyBatis-3 currently report automated critic pass-rates without complete double-blind manual gold labels.
-    \item \textbf{Inactive Static Analysis Engine (Semgrep):} In the 73-finding evaluation corpus, zero findings carried a Semgrep-confirmed category. As a consequence, although the architecture specifies four independent evidence sources, only three sources (Knowledge Graph, AST, and Structural Path) were actively evaluating claims in this benchmark, capping maximum attainable evidence scores at 75\%.
+    \item \textbf{Inactive Static Analysis Engine (Semgrep):} In the 73-finding evaluation corpus, zero findings carried a Semgrep-confirmed category, capping maximum attainable evidence scores at 75\% on that historical run. The current platform now integrates \texttt{ast-grep} as a deterministic fallback static analyzer when Semgrep is unavailable.
+    \item \textbf{Upstream Graph Engine Archival (K\`uzu $\rightarrow$ LadybugDB):} Upstream K\`uzu (\texttt{0.11.3}) was archived in October~2025 following acquisition and no longer receives security patches. Production deployments should migrate to an actively maintained Cypher-compatible columnar fork such as LadybugDB (already adopted by comparable tools such as GitNexus).
     \item \textbf{Plausibility vs. Exact Quantity Extraction:} The current AST verifier checks symbol existence and threshold plausibility rather than parsing exact quantities asserted in natural-language prose. For example, for maintainability claims regarding class method counts, the verifier checks whether the number of declared methods exceeds a baseline complexity threshold ($>15$), rather than extracting and comparing the exact count stated in the claim text. A claim asserting an incorrect exact number can therefore still pass if the class satisfies the threshold.
     \item \textbf{Subject Language and Ecosystem Scope:} Our empirical benchmark evaluated three Java repositories. While DevLensX provides URM adapters for Python, TypeScript, and Go, cross-language benchmark validation remains ongoing.
     \item \textbf{Syntactic Parsing Boundaries:} The URM is constructed from static syntax trees. Reflection, dynamic proxies, dependency injection resolved at runtime, generated code, and dynamic dispatch produce relationships absent from the graph; true claims regarding them cannot receive \texttt{VERIFIED} and are downgraded to \texttt{AI\_SUGGESTION}.
@@ -356,7 +357,7 @@ Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., K{\"u}t
 Edge, D., Trinh, H., Cheng, N., Bradley, J., Chao, A., Mody, A., Truitt, S., Metropolitansky, D., Ness, R.O., Larson, J.: From local to global: a graph RAG approach to query-focused summarization. arXiv:2404.16130 (2024)
 
 \bibitem{zhang2023repocoder}
-Zhang, F., Chen, B., Zhang, Y., Liu, J., Lou, S., Chen, Y., Ray, B.: RepoCoder: repository-level code completion through iterative retrieval and generation. In: Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP), pp. 2471--2484 (2023)
+Zhang, F., Chen, B., Zhang, Y., Keung, J., Liu, J., Zan, D., Mao, Y., Lou, J.-G., Chen, W.: RepoCoder: repository-level code completion through iterative retrieval and generation. In: Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP), pp. 2471--2484 (2023)
 
 \bibitem{gao2023alce}
 Gao, T., Yen, H., Yu, J., Chen, D.: Enabling large language models to generate text with citations. In: Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP), pp. 6465--6488 (2023)
@@ -383,28 +384,28 @@ Feng, X., Jin, G., Chen, Z., Liu, C., Saliho{\u{g}}lu, S.: K{\`u}zu graph databa
 Johnson, D.B.: Finding all the elementary circuits of a directed graph. SIAM J. Comput. 4(1), 77--84 (1975)
 
 \bibitem{leanh2026code}
-Le-Anh, T., Nguyen, Q., Tran, D., Le Hai, T., Ngo Van, L., Bui, N., Le, B.: Do not treat code as natural language: implications for repository-level code generation and beyond. arXiv preprint arXiv:2601.01234 (2026)
+Le-Anh, M., Nguyen, H., Tran, K.A., Le Hai, N., Ngo Van, L., Bui, N.D.Q., Le, B.: Do not treat code as natural language: implications for repository-level code generation and beyond. arXiv preprint arXiv:2602.11671 (accepted at FSE 2026)
 
 \bibitem{liu2026partial}
-Liu, Y., Ye, X., Liu, H., Ren, X.: Effective and efficient context retrieval via partial dependency graph for repository-level code generation. In: International Conference on Software Engineering (ICSE) (2026)
+Liu, Z., Jiang, Z., Ye, Z., Wang, H., Liu, J., Ren, X.: Effective and efficient context retrieval via partial dependency graph for repository-level code generation. In: IEEE/ACM International Conference on Automated Software Engineering (ASE) (2026)
 
 \bibitem{zhang2025cast}
-Zhang, Y., Zhao, Y., Wang, Z., Yang, Y., Wei, J., Wu, M.: cAST: Enhancing code retrieval-augmented generation with structural chunking via abstract syntax tree. In: Proceedings of the AAAI Conference on Artificial Intelligence (AAAI) (2025)
+Zhang, Y., Zhao, X., Wang, Z.Z., Yang, C., Wei, J., Wu, T.: cAST: Enhancing code retrieval-augmented generation with structural chunking via abstract syntax tree. In: Findings of the Association for Computational Linguistics: EMNLP 2025 (2025)
 
 \bibitem{arafat2025citation}
-Arafat, N.: Citation-grounded code comprehension: preventing LLM hallucination through hybrid retrieval and graph-augmented context. arXiv preprint arXiv:2502.05678 (2025)
+Arafat, J.: Citation-grounded code comprehension: preventing LLM hallucination through hybrid retrieval and graph-augmented context. arXiv preprint arXiv:2512.12117 (2025)
 
 \bibitem{athale2025knowledge}
-Athale, S., Vaddina, K.R.: Knowledge graph based repository-level code generation. In: IEEE/ACM International Conference on Automated Software Engineering (ASE) (2025)
+Athale, M., Vaddina, V.: Knowledge graph based repository-level code generation. In: International Workshop on Large Language Models for Code (LLM4Code), arXiv:2505.14394 (2025)
 
 \bibitem{yang2025empirical}
-Yang, Z., Chen, J., Gao, Y., Li, Z., Hu, X., Liu, Y., Xia, X.: An empirical study of retrieval-augmented code generation: challenges and opportunities. IEEE Transactions on Software Engineering (2025)
+Yang, Z., Chen, S., Gao, C., Li, Z., Hu, X., Liu, K., Xia, X.: An empirical study of retrieval-augmented code generation: challenges and opportunities. arXiv preprint arXiv:2501.13742 (2025)
 
 \bibitem{jimenez2024swebench}
 Jimenez, C.E., Yang, J., Wettig, A., Yao, S., Pei, K., Press, O., Narasimhan, K.: SWE-bench: Can language models resolve real-world GitHub issues? In: International Conference on Learning Representations (ICLR) (2024)
 
 \bibitem{baabad2022erosion}
-Baabad, A., Zulzalil, H., Hassan, S., Baharom, S.: Characterizing the architectural erosion metrics: A systematic mapping study. IEEE Access 10, 39420--39441 (2022)
+Baabad, A., Zulzalil, H., Hassan, S., Baharom, S.: Characterizing the architectural erosion metrics: A systematic mapping study. IEEE Access 10, 22915--22940 (2022)
 
 \end{thebibliography}
 

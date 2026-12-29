@@ -3,7 +3,7 @@ import type { EvidenceRef, ResolvedEvidence } from './evidence';
 import type { Diagram, DiagramType, DiagramCatalogResponse } from './diagrams';
 import type { WorkspaceContextState } from './workspaceContext';
 
-const API_BASE = '';
+const API_BASE = (import.meta.env.VITE_API_BASE as string) || '';
 
 export function getAuthToken(): string | null {
   return localStorage.getItem('devlensx_auth_token');

@@ -751,7 +751,12 @@ export const CodeTurtleView: React.FC = () => {
         map.set(p, { path: p, status: 'CATALOGED', lang: ext });
       }
     }
-    return Array.from(map.values());
+    // Prioritize production source files before test files so users see core code first
+    return Array.from(map.values()).sort((a, b) => {
+      const aTest = /(^|\/)(test|tests|__tests__)\/|(Test|Spec)\.(java|kt|ts|tsx|js|jsx|py)$/i.test(a.path) ? 1 : 0;
+      const bTest = /(^|\/)(test|tests|__tests__)\/|(Test|Spec)\.(java|kt|ts|tsx|js|jsx|py)$/i.test(b.path) ? 1 : 0;
+      return aTest !== bTest ? aTest - bTest : a.path.localeCompare(b.path);
+    });
   }, [analysisData]);
 
   const [selectedActiveFile, setSelectedActiveFile] = useState<string>(
@@ -1278,20 +1283,34 @@ export const CodeTurtleView: React.FC = () => {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-base font-bold text-slate-900 dark:text-white">
-                Add teammate invitations with roles & auth gates
+                {reviewSource === 'active' && activeRepoName
+                  ? `Active Review: ${activeRepoName}`
+                  : activeScenario.prTitle}
               </h1>
               <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                acme/web-app #482
+                {reviewSource === 'active'
+                  ? (analysisData?.repo_summary?.language || 'Repository Snapshot')
+                  : '[DEMO] acme/web-app #482'}
               </span>
             </div>
             <p className="text-xs font-mono text-slate-500 dark:text-slate-400 flex items-center gap-3 flex-wrap mt-0.5">
-              <span>10 files</span>
+              {reviewSource === 'active' ? (
+                <>
+                  <span>{activeRepoFiles.length} cataloged files</span>
+                  <span>•</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">AST-grounded</span>
+                </>
+              ) : (
+                <>
+                  <span>10 files (demo)</span>
+                  <span>•</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">+342 lines</span>
+                  <span>/</span>
+                  <span className="text-rose-500 dark:text-rose-400 font-bold">-58 lines</span>
+                </>
+              )}
               <span>•</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-bold">+342 lines</span>
-              <span>/</span>
-              <span className="text-rose-500 dark:text-rose-400 font-bold">-58 lines</span>
-              <span>•</span>
-              <span>run: {analysisRunId || 'run_d468fa7f8442'}</span>
+              <span>run: {analysisRunId || 'none'}</span>
             </p>
           </div>
         </div>
@@ -1300,7 +1319,9 @@ export const CodeTurtleView: React.FC = () => {
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-[#12131a] text-xs font-mono">
             <span className={`w-2 h-2 rounded-full ${configured ? 'bg-emerald-500' : 'bg-amber-500'} animate-pulse`} />
             <span className="text-slate-700 dark:text-slate-300 font-semibold">{liveProvider.toUpperCase()}</span>
-            <span className="text-slate-400">({liveModel})</span>
+            {liveModel && !liveModel.toLowerCase().includes('gpt-4') && (
+              <span className="text-slate-400">({liveModel})</span>
+            )}
           </div>
 
           <button
@@ -1732,8 +1753,8 @@ export const CodeTurtleView: React.FC = () => {
               </GlassPanel>
             </div>
 
-            {/* Right: CodeRabbit Senior AI Review & Chat */}
-            <div className="xl:col-span-6 space-y-4">
+            {/* Right: Sticky Senior AI Review & Chat (no empty void on scroll) */}
+            <div className="xl:col-span-6 space-y-4 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:pr-1">
               {/* PR Walkthrough Summary */}
               <GlassPanel className="p-4 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2 border-b border-slate-200 dark:border-neutral-800 pb-2.5">
@@ -1985,16 +2006,44 @@ export const CodeTurtleView: React.FC = () => {
                   </span>
                 </div>
 
-                {/* Quick Prompts */}
+                {/* Language-Aware Quick Prompts */}
                 <div className="space-y-1">
                   <div className="text-[10px] font-mono text-slate-500">QUICK QUESTIONS:</div>
                   <div className="flex flex-wrap gap-1.5">
-                    {[
-                      'Why does button need type="button" in Angular?',
-                      'Explain why ChangeDetectionStrategy.OnPush improves performance',
-                      'Why is type assertion "as string" dangerous in TypeScript?',
-                      'How does @Param prevent SQL injection in Spring Data JPA?',
-                    ].map((q, idx) => (
+                    {(() => {
+                      const ext = (selectedActiveFile || '').split('.').pop()?.toLowerCase() || '';
+                      const fileLabel = (selectedActiveFile || '').split('/').pop() || 'this file';
+                      if (reviewSource === 'active' && ext === 'java') {
+                        return [
+                          `What security or validation risks exist in ${fileLabel}?`,
+                          'How does @Param prevent SQL injection in Spring Data JPA?',
+                          'Should controller endpoints use @PreAuthorize or global SecurityFilterChain?',
+                          'Are there coupling or transaction-boundary concerns here?',
+                        ];
+                      }
+                      if (reviewSource === 'active' && ext === 'py') {
+                        return [
+                          `What edge cases or error-handling gaps exist in ${fileLabel}?`,
+                          'Are there any injection, SSRF, or unsafe deserialization risks?',
+                          'Which dependencies have the highest blast radius if modified?',
+                          'How can type hints and validation improve reliability here?',
+                        ];
+                      }
+                      if (reviewSource === 'active' && ['ts', 'tsx', 'js', 'jsx'].includes(ext)) {
+                        return [
+                          `Are there any state, memoization, or null-safety bugs in ${fileLabel}?`,
+                          'Why is type assertion "as string" dangerous in TypeScript?',
+                          'Are API errors and loading states handled cleanly here?',
+                          'Which components depend on this module?',
+                        ];
+                      }
+                      return [
+                        'Why does button need type="button" in Angular?',
+                        'Explain why ChangeDetectionStrategy.OnPush improves performance',
+                        'Why is type assertion "as string" dangerous in TypeScript?',
+                        'How does @Param prevent SQL injection in Spring Data JPA?',
+                      ];
+                    })().map((q, idx) => (
                       <button
                         key={idx}
                         onClick={() => handleSendChat(q)}

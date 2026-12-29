@@ -67,30 +67,35 @@ app = FastAPI(
 )
 
 # Enable CORS for frontend integration with exact allowed origins (W3C credentials compliance)
+_default_cors_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
+_env_cors = [o.strip() for o in os.environ.get("DEVLENSX_CORS_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:8000",
-        "http://127.0.0.1:8000",
-    ],
+    allow_origins=_env_cors or _default_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# D10.8 Observability: request correlation
+# D10.8 Observability + baseline HTTP security headers
 @app.middleware("http")
 async def observability_middleware(request: Request, call_next):
-    from devlensx.observability.context import set_request_id, new_request_id
+    from devlensx.observability.context import set_request_id
     import uuid
     rid = request.headers.get("X-Request-ID") or f"req-{uuid.uuid4().hex[:8]}"
     set_request_id(rid)
     response = await call_next(request)
     response.headers["X-Request-ID"] = rid
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     return response
 
 # Register Modular Routers
