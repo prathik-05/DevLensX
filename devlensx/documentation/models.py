@@ -146,6 +146,8 @@ class DocumentationPage:
             self.status = PageStatus.PARTIALLY_VERIFIED
         elif insufficient_count > 0 and verified_count == 0:
             self.status = PageStatus.INSUFFICIENT_EVIDENCE
+        elif verified_count == 0:
+            self.status = PageStatus.INSUFFICIENT_EVIDENCE
         elif suggestions_count > 0:
             self.status = PageStatus.VERIFIED_WITH_SUGGESTIONS
         else:

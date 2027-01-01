@@ -47,7 +47,8 @@ class EvidenceScopeBuilder:
             matched_symbols = [c for c in all_classes if c.get("name") in target_symbols]
         else:
             # Domain / Overview fallback
-            matched_symbols = all_classes[:25]
+            from devlensx.deep_reasoning import is_prod_component
+            matched_symbols = [c for c in all_classes if is_prod_component(c)][:25]
 
         # 2. Filter Relationships
         symbol_names = set(c["name"] for c in matched_symbols)

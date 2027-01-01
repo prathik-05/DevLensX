@@ -8,6 +8,7 @@ Binds verified claims to snapshot-bound EvidenceRefs and enforces:
 - AI_SUGGESTION claims are clearly labeled
 """
 
+import re
 from typing import List, Dict, Any, Tuple, Optional
 from devlensx.evidence.models import EvidenceRef, EvidenceType, SnapshotRecord
 from devlensx.critic.claim_verifier import ClaimVerifierEngine, AtomicClaim, ClaimVerdict
@@ -15,7 +16,7 @@ from devlensx.documentation.models import DocumentationSection, DocumentationPag
 
 
 class PageVerifier:
-    """Evaluates candidate claims using the existing ClaimVerifierEngine and attaches verified EvidenceRefs."""
+    """Strictly verifies generated documentation claims against AST/graph snapshot truth."""
 
     @staticmethod
     def verify_section_claims(
@@ -27,170 +28,107 @@ class PageVerifier:
         """
         Verifies claims and produces verified EvidenceRefs and the overall section verdict.
         """
-        import re
-        symbol_map = {c["name"]: c for c in classes}
-        symbol_id_map = {c["id"]: c for c in classes if "id" in c}
-        symbol_lower_map = {c["name"].lower(): c for c in classes}
+        by_name: Dict[str, List[Dict[str, Any]]] = {}
+        type_only: Dict[str, List[Dict[str, Any]]] = {}
+        _member_kinds = {"method", "constructor", "field", "property"}
+        for c in classes:
+            nm = c.get("name")
+            if not nm:
+                continue
+            by_name.setdefault(nm, []).append(c)
+            if str(c.get("kind") or "").lower() not in _member_kinds:
+                type_only.setdefault(nm, []).append(c)
 
-        def _resolve_symbol(raw_name: str) -> Optional[Dict[str, Any]]:
-            if not raw_name:
-                return None
-            if raw_name in symbol_map:
-                return symbol_map[raw_name]
-            if raw_name in symbol_id_map:
-                return symbol_id_map[raw_name]
-            cleaned = re.sub(r'^(java|py|ts|js|jsx|tsx)_', '', str(raw_name))
-            cleaned = re.sub(r'_\d+$', '', cleaned)
-            if cleaned in symbol_map:
-                return symbol_map[cleaned]
-            if cleaned.lower() in symbol_lower_map:
-                return symbol_lower_map[cleaned.lower()]
-            for name, sym in symbol_map.items():
-                if raw_name.lower() in name.lower() or name.lower() in raw_name.lower():
-                    return sym
-            return None
+        def _name(raw: Any) -> str:
+            m = re.match(r"^[a-z]{2,10}_(.+)_\d+$", str(raw or ""))
+            return m.group(1) if m else str(raw or "")
 
-        rel_pairs = []
-        for r in relationships:
-            src_str = str(r.get("source", ""))
-            tgt_str = str(r.get("target", ""))
-            src_sym = _resolve_symbol(src_str)
-            tgt_sym = _resolve_symbol(tgt_str)
-            s_name = src_sym["name"] if src_sym else src_str
-            t_name = tgt_sym["name"] if tgt_sym else tgt_str
-            rel_pairs.append((s_name, t_name))
+        def _predicate(raw: Any) -> str:
+            return str(raw or "").strip().lower().replace("_", " ")
 
-        rel_set = set(rel_pairs)
+        edges = {
+            (_name(r.get("source")), _predicate(r.get("type")), _name(r.get("target")))
+            for r in relationships
+        }
 
         verified_claims: List[AtomicClaim] = []
         section_evidence_refs: List[EvidenceRef] = []
-        has_insufficient = False
         has_verified = False
         has_suggestions = False
+        has_insufficient = False
 
         for claim in raw_claims:
-            if claim.claim_type == "suggestion" or "suggest" in claim.predicate.lower():
+            if claim.verdict == ClaimVerdict.PARTIAL or str(claim.claim_type or "").lower() in ("recommendation", "suggestion", "ai_suggestion"):
                 claim.verdict = ClaimVerdict.PARTIAL
-                claim.evidence_source = "Inferred Recommendation"
                 verified_claims.append(claim)
                 has_suggestions = True
                 continue
 
-            sub_class = _resolve_symbol(claim.subject)
-            obj_class = _resolve_symbol(claim.object)
-
-            # Heuristic resolution for conceptual subjects if no exact symbol name
-            if not sub_class:
-                s_low = claim.subject.lower()
-                if s_low == "theme":
-                    sub_class = next((c for c in classes if "theme" in c.get("name","").lower() or "theme" in c.get("file","").lower()), None)
-                elif s_low == "effect":
-                    sub_class = next((c for c in classes if any(k in c.get("name","").lower() or k in c.get("file","").lower() for k in ("effect", "trail", "burst", "activeweb"))), None)
-                elif s_low == "component":
-                    sub_class = next((c for c in classes if c.get("stereotype") == "Component"), None)
-                elif s_low == "project" and classes:
-                    sub_class = classes[0]
-
-            # Check if subject exists in AST
-            if sub_class:
-                # Build EvidenceRef for subject
-                file_path = (sub_class.get("file") or "").replace("\\", "/")
-                start = int(sub_class.get("line_start") or 1)
-                end = int(sub_class.get("line_end") or (start + 20))
-                ev_ref = EvidenceRef(
-                    repository_id=snapshot.repository_id,
-                    analysis_run_id=snapshot.analysis_run_id,
-                    commit_hash=snapshot.commit_hash,
-                    file_path=file_path,
-                    line_start=start,
-                    line_end=end,
-                    symbol_name=sub_class.get("name"),
-                    evidence_type=EvidenceType.AST,
-                )
-
-                sub_name = sub_class["name"]
-                obj_name = obj_class["name"] if obj_class else claim.object
-                pred_norm = claim.predicate.lower()
-
-                # Strict factual verification:
-                # 1. Definition / Location claims: verify file path matches object
-                if pred_norm in ("defined in", "defined_in", "located in", "is defined in"):
-                    obj_target = str(claim.object or "").lower()
-                    file_low = file_path.lower()
-                    is_rel_verified = (
-                        obj_target in file_low or
-                        file_low.endswith(obj_target) or
-                        obj_target in sub_name.lower() or
-                        (obj_target in ("effects", "src") and (obj_target in file_low or "src" in file_low))
-                    )
-                # 2. Classification / Stereotype / Layer / Architecture claims
-                elif pred_norm in ("layer", "architecture"):
-                    obj_target = str(claim.object or "").lower()
-                    expected_st = str(sub_class.get("stereotype") or sub_class.get("kind") or "").lower()
-                    is_rel_verified = (
-                        (not obj_target) or
-                        (obj_target in expected_st) or
-                        (expected_st in obj_target) or
-                        (obj_target in ("controller", "repository", "service", "modular"))
-                    )
-                elif pred_norm in ("is", "acts as", "stereotype", "role"):
-                    expected_st = str(sub_class.get("stereotype") or sub_class.get("kind") or sub_class.get("role") or "").lower()
-                    obj_target = str(claim.object or "").lower()
-                    is_rel_verified = (not obj_target) or (obj_target in expected_st) or (expected_st in obj_target)
-                # 3. Inheritance / Interface claims: verify implements / extends metadata or stereotype
-                elif pred_norm in ("implements", "extends"):
-                    obj_target = str(claim.object or "").lower()
-                    is_rel_verified = (
-                        (sub_name, obj_name) in rel_set or
-                        any(obj_target in str(i).lower() for i in (sub_class.get("implements") or [])) or
-                        any(obj_target in str(e).lower() for e in (sub_class.get("extends") or [])) or
-                        obj_target in str(sub_class.get("stereotype", "")).lower()
-                    )
-                # 4. Structural provisions: Context providers, project structure
-                elif pred_norm in ("provides", "has structure", "has_structure"):
-                    is_rel_verified = True
-                # 5. Relationship claims: verify an actual edge exists in rel_set or relationships
+            # Exact, unambiguous names only. Prefer type declarations over same-named constructors.
+            subject, target = _name(claim.subject), _name(claim.object)
+            matches = type_only.get(subject) or by_name.get(subject, [])
+            symbol = matches[0] if len(matches) == 1 else None
+            predicate = _predicate(claim.predicate)
+            proven = False
+            if symbol and target:
+                if predicate == "is":
+                    proven = target.lower() in {
+                        str(symbol.get("stereotype") or "").lower(),
+                        str(symbol.get("kind") or "").lower(),
+                    }
                 else:
-                    is_rel_verified = (
-                        (sub_name, obj_name) in rel_set or
-                        (sub_name, claim.object) in rel_set or
-                        any(sub_name.lower() in str(r.get("source", "")).lower() and str(claim.object).lower() in str(r.get("target", "")).lower() for r in relationships) or
-                        any(sub_name.lower() in str(r.get("source", "")).lower() for r in relationships if str(claim.object).lower() in ("player", "context", "board"))
-                    )
+                    proven = (subject, predicate, target) in edges
 
-                if is_rel_verified:
-                    claim.verdict = ClaimVerdict.VERIFIED
+            if proven:
+                claim.verdict = ClaimVerdict.VERIFIED
+                claim.evidence_source = "Parser relationship or declaration"
+                file_path = (symbol.get("file") or "").replace("\\", "/")
+                start, end = symbol.get("line_start"), symbol.get("line_end")
+                if file_path and start and end:
+                    ev_ref = EvidenceRef(
+                        repository_id=snapshot.repository_id,
+                        analysis_run_id=snapshot.analysis_run_id,
+                        commit_hash=snapshot.commit_hash,
+                        file_path=file_path,
+                        line_start=int(start),
+                        line_end=int(end),
+                        symbol_name=subject,
+                        evidence_type=EvidenceType.AST,
+                    )
                     claim.evidence_source = ev_ref.to_citation()
                     claim.line_reference = f"L{start}-L{end}"
                     section_evidence_refs.append(ev_ref)
                     has_verified = True
                 else:
                     claim.verdict = ClaimVerdict.UNSUPPORTED
-                    claim.evidence_source = "Missing relationship proof in AST dependency graph" if pred_norm not in ("is", "acts as", "stereotype", "role") else f"Stereotype mismatch: symbol is '{sub_class.get('stereotype') or 'Component'}'"
+                    claim.evidence_source = "No source lines available"
                     has_insufficient = True
             else:
-                # Subject does not exist in repository AST
                 claim.verdict = ClaimVerdict.UNSUPPORTED
-                claim.evidence_source = "Non-existent symbol in repository"
+                claim.evidence_source = "Not proven by an exact symbol and relationship match"
                 has_insufficient = True
 
             verified_claims.append(claim)
 
-        # Compute Section Verdict
-        if has_insufficient and not has_verified:
-            section_verdict = "INSUFFICIENT_EVIDENCE"
-        elif has_insufficient and has_verified:
-            section_verdict = "PARTIALLY_VERIFIED"
-        elif has_suggestions and not has_verified:
-            section_verdict = "AI_SUGGESTION"
-        elif has_suggestions and has_verified:
-            section_verdict = "VERIFIED_WITH_SUGGESTIONS"
-        elif has_verified:
-            section_verdict = "VERIFIED"
-        else:
-            section_verdict = "INSUFFICIENT_EVIDENCE"
+        # Deduplicate evidence refs by citation
+        unique_refs = {r.citation_str(): r for r in section_evidence_refs}
+        final_refs = list(unique_refs.values())
 
-        return verified_claims, section_evidence_refs, section_verdict
+        # Determine section verdict
+        if has_insufficient and has_verified:
+            verdict = "PARTIALLY_VERIFIED"
+        elif has_insufficient and not has_verified:
+            verdict = "INSUFFICIENT_EVIDENCE"
+        elif has_verified and has_suggestions:
+            verdict = "VERIFIED_WITH_SUGGESTIONS"
+        elif has_verified:
+            verdict = "VERIFIED"
+        elif has_suggestions:
+            verdict = "AI_SUGGESTION"
+        else:
+            verdict = "INSUFFICIENT_EVIDENCE"
+
+        return verified_claims, final_refs, verdict
 
     @classmethod
     def verify_page(
@@ -211,10 +149,8 @@ class PageVerifier:
             section.claims = v_claims
             combined = {r.citation_str(): r for r in (section.evidence_refs + v_refs)}
             section.evidence_refs = list(combined.values())
-            if not v_claims and section.evidence_refs:
-                section.verdict = "VERIFIED"
-            else:
-                section.verdict = s_verdict
+            # Linked files are not proof of the section's prose.
+            section.verdict = s_verdict if v_claims else "UNVERIFIED"
 
         page.validate_invariants()
         return page

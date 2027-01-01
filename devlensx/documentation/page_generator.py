@@ -97,7 +97,7 @@ class DocumentationPageGenerator:
                 lib_names = ", ".join(f"`{s['name']}`" for s in ranked_prod[:4]) or "exported public API modules"
                 domain_desc = f"a reusable {lang} software library providing modular interfaces and utilities ({lib_names}) for downstream consumers."
             else:
-                domain_desc = f"a {lang}{(' ' + fw) if fw else ''} software application structured across {len(prod_classes)} verified production components."
+                domain_desc = f"a {lang}{(' ' + fw) if fw else ''} software application structured across {len(prod_classes)} production components."
 
             overview_content = (
                 f"**{repo_name}** is {domain_desc}\n\n"
@@ -245,15 +245,14 @@ class DocumentationPageGenerator:
             lines = []
             if sec_classes:
                 lines.append("**Authentication & Security Handlers:**\n" + "\n".join(f"- `{c['name']}` &mdash; `{c.get('file', '')}`" for c in sec_classes[:5]))
-            lines.append("Repository access policies, credential protections, and validation boundaries verified against static AST evidence.")
+            lines.append("Classes were matched by name only. Policies and protections were not checked.")
             overview_content = f"Security posture and controls for **{repo_name}**:\n\n" + "\n\n".join(lines)
         else:
             sym_names = [s["name"] for s in scope.symbols[:5]] if scope.symbols else []
             sym_str = f" centered on `{', '.join(sym_names)}`" if sym_names else ""
             overview_content = (
                 f"**{title}** is an architectural subsystem of **{repo_name}**{sym_str}. "
-                f"It coordinates {len(scope.symbols)} component(s) implementing domain logic, "
-                f"managing operational contracts and dependencies across the application."
+                f"The parser matched {len(scope.symbols)} symbol(s) to this page."
             )
             heading1 = f"{title} — Overview & Role"
 
@@ -295,7 +294,7 @@ class DocumentationPageGenerator:
                     claim_type="structural",
                     verdict=ClaimVerdict.UNSUPPORTED,
                 ))
-            sec2_content = "Core components implementing this subsystem:\n" + "\n".join(sym_items)
+            sec2_content = "Symbols matched to this page:\n" + "\n".join(sym_items)
             sections.append(DocumentationSection(
                 heading="Core Components & Responsibilities",
                 content=sec2_content,
@@ -321,7 +320,7 @@ class DocumentationPageGenerator:
                     claim_type="structural",
                     verdict=ClaimVerdict.UNSUPPORTED,
                 ))
-            sec3_content = "Verified execution workflows and dependency directions:\n" + "\n".join(rel_items)
+            sec3_content = "Relationships found by the parser (not run-time order):\n" + "\n".join(rel_items)
             sections.append(DocumentationSection(
                 heading="Execution Workflows & Collaborations",
                 content=sec3_content,
@@ -339,7 +338,7 @@ class DocumentationPageGenerator:
                 content=sec4_content,
                 claims=[],
                 evidence_refs=scope.evidence_refs[:6],
-                verdict="VERIFIED",
+                verdict="UNVERIFIED",
             ))
 
         return sections
