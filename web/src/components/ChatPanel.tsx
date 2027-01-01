@@ -131,7 +131,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ analysisRunId, context }) 
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {item.resp.claims.slice(0, 4).map((c, i) => (
                     <span key={i} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono border bg-slate-900 border-slate-700">
-                      <span className={c.verdict.includes('VERIFIED') ? 'text-emerald-400' : c.verdict.includes('SUGGESTION') ? 'text-sky-400' : 'text-rose-400'}>{c.verdict}</span>
+                      <span className={c.verdict.startsWith('VERIFIED') ? 'text-emerald-400' : c.verdict.includes('SUGGESTION') ? 'text-sky-400' : 'text-rose-400'}>{c.verdict}</span>
                       <span className="text-slate-400">{c.subject} {c.predicate} {c.object}</span>
                     </span>
                   ))}
