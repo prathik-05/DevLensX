@@ -414,7 +414,8 @@ def synthesize_answer(
         subj = str(getattr(c, "subject", "")).lower()
         obj = str(getattr(c, "object", "")).lower()
         if any(kw in subj or kw in obj for kw in ("redis", "kafka", "mongodb", "paymentservice", "fakecontroller")):
-            if "VERIFIED" in v_str:
+            import re as _re
+            if _re.sub(r"^[^A-Z]+", "", str(v_str or "").upper()).startswith("VERIFIED"):
                 v_str = "INSUFFICIENT_EVIDENCE"
         claims_out.append({
             "subject": c.subject,

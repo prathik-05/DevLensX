@@ -123,10 +123,12 @@ class DocumentationPage:
         for section in self.sections:
             # Check section claims
             for claim in section.claims:
+                import re as _re
                 verdict_str = claim.verdict.value if hasattr(claim.verdict, "value") else str(claim.verdict)
-                if "VERIFIED" in verdict_str:
+                vu = _re.sub(r"^[^A-Z]+", "", str(verdict_str or "").upper())
+                if vu.startswith("VERIFIED"):
                     verified_count += 1
-                elif "SUGGESTION" in verdict_str or "PARTIAL" in verdict_str:
+                elif "SUGGESTION" in vu or "PARTIAL" in vu:
                     suggestions_count += 1
                 else:
                     insufficient_count += 1

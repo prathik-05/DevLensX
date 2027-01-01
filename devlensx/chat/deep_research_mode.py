@@ -105,12 +105,14 @@ def run_deep_research(
 
 
 def _summarize(claims):
+    import re
     s = {"verified": 0, "suggestions": 0, "insufficient_evidence": 0}
     for c in claims:
         v = c.get("verdict","") if isinstance(c, dict) else getattr(c.verdict, "value", str(c.verdict))
-        if "VERIFIED" in v:
+        vu = re.sub(r"^[^A-Z]+", "", str(v or "").upper())
+        if vu.startswith("VERIFIED"):
             s["verified"] += 1
-        elif "SUGGESTION" in v or "PARTIAL" in v:
+        elif "SUGGESTION" in vu or "PARTIAL" in vu:
             s["suggestions"] += 1
         else:
             s["insufficient_evidence"] += 1

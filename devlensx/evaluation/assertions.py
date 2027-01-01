@@ -1,4 +1,9 @@
+import re
 from devlensx.evaluation.models import GoldenCase, Verdict
+
+
+def _is_verified_label(v) -> bool:
+    return re.sub(r"^[^A-Z]+", "", str(v or "").upper()).startswith("VERIFIED")
 
 def assert_verified(case: GoldenCase, result):
     assert result is not None, f"{case.id}: no result"
@@ -8,8 +13,8 @@ def assert_verified(case: GoldenCase, result):
         verdicts = [c.verdict for c in result.claims]
     elif isinstance(result, dict) and "claims" in result:
         verdicts = [c.get("verdict","") for c in result["claims"]]
-    # Must have at least one VERIFIED claim
-    assert any("VERIFIED" in str(v).upper() for v in verdicts), f"{case.id}: expected VERIFIED, got {verdicts}"
+    # Must have at least one VERIFIED claim (never match UNVERIFIED / NOT_VERIFIED)
+    assert any(_is_verified_label(v) for v in verdicts), f"{case.id}: expected VERIFIED, got {verdicts}"
     # Must have evidence
     evidence = getattr(result, "evidence_refs", None) if hasattr(result, "evidence_refs") else result.get("evidence_refs", []) if isinstance(result, dict) else []
     assert len(evidence) >= 1, f"{case.id}: VERIFIED requires evidence_refs"
@@ -28,7 +33,7 @@ def assert_insufficient(case: GoldenCase, result):
             c_verdict = (c.verdict if hasattr(c, "verdict") else c.get("verdict","")).upper()
             if subject in c_subj or subject in c_obj or obj in c_subj or obj in c_obj:
                 has_claim_about_subject = True
-                if "VERIFIED" in c_verdict:
+                if _is_verified_label(c_verdict):
                     has_verified_negative = True
         if has_verified_negative:
             assert False, f"{case.id}: expected INSUFFICIENT but found VERIFIED"

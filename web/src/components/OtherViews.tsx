@@ -574,7 +574,7 @@ export const EvaluationView: React.FC = () => {
     if (c.expected_verdict) return c.expected_verdict;
     // Live format: result.claims[0].verdict = "🟢 VERIFIED" or emoji prefixed
     const raw = c.result?.claims?.[0]?.verdict || '';
-    if (raw.startsWith('VERIFIED')) return 'VERIFIED';
+    if (raw.replace(/^[^A-Z]+/i, '').toUpperCase().startsWith('VERIFIED')) return 'VERIFIED';
     if (raw.includes('INSUFFICIENT')) return 'INSUFFICIENT_EVIDENCE';
     if (raw.includes('SUGGESTION')) return 'AI_SUGGESTION';
     return c.verdict || 'VERIFIED';

@@ -242,7 +242,8 @@ def test_diagram_generator_deterministic_mermaid(sample_snapshot: SnapshotRecord
     assert arch_diag.validate_invariants().valid is True
 
 
-def test_diagram_ai_annotation_does_not_mutate_topology(sample_snapshot: SnapshotRecord, sample_repo_model):
+def test_diagram_ai_annotation_does_not_mutate_topology(sample_snapshot: SnapshotRecord, sample_repo_model, monkeypatch):
+    monkeypatch.setenv("DEVLENSX_DIAGRAM_AI_SUMMARY", "1")
     gen = DiagramGenerator(sample_snapshot, sample_repo_model)
     diag = gen.generate_dependency_diagram()
     initial_node_count = len(diag.nodes)

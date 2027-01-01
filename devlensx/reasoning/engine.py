@@ -787,7 +787,11 @@ class RepositoryReasoningEngine:
                 seen_c.add(c)
                 deduped_citations.append(c)
 
-        verdict = "VERIFIED_EVIDENCE" if any("VERIFIED" in str(c.get("verdict")) for c in claims) else ("INSUFFICIENT_EVIDENCE" if "INSUFFICIENT_EVIDENCE" in ans_text else "AI_SUGGESTION")
+        verdict = (
+            "VERIFIED_EVIDENCE"
+            if any(re.sub(r"^[^A-Z]+", "", str(c.get("verdict") or "").upper()).startswith("VERIFIED") for c in claims)
+            else ("INSUFFICIENT_EVIDENCE" if "INSUFFICIENT_EVIDENCE" in ans_text else "AI_SUGGESTION")
+        )
         return {
             "answer": ans_text,
             "citations": deduped_citations[:6],
