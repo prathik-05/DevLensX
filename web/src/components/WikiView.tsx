@@ -10,7 +10,7 @@ import {
   BookOpen, ChevronDown, ChevronRight, GitCommit, FileCode, ArrowRight,
   Layers, Zap, AlertTriangle, Compass, Sparkles, Send, Loader2, Key,
   ShieldCheck, HelpCircle, Rocket, Cpu, Database, Settings as SettingsIcon, Link as LinkIcon,
-  Package, CheckCircle2, GitBranch, List, ZoomIn, ZoomOut, Maximize2, RotateCcw, Code,
+  Package, CheckCircle2, GitBranch, List, ZoomIn, ZoomOut, Maximize2, RotateCcw, Code, Download,
 } from 'lucide-react';
 import { useWikiContext, type WikiPageTreeItem } from '../wikiContext';
 import { useWorkspaceContext } from '../workspaceContext';
@@ -867,6 +867,19 @@ export const WikiView: React.FC = () => {
           </button>
 
           {/* Search jump */}
+          {effectiveId && (
+            <a
+              href={`/api/wiki/${encodeURIComponent(effectiveId)}/handbook`}
+              download
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-sm text-[11px] font-mono border transition-colors hover:opacity-90"
+              style={{ background: 'var(--dl-surface)', borderColor: 'var(--dl-panel-border)', color: 'var(--dl-text)' }}
+              title="Download evidence-only Markdown handbook (zip)"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Download handbook</span>
+            </a>
+          )}
+
           <div className="ml-auto relative w-full sm:w-64">
             <input
               value={search} onChange={(e) => setSearch(e.target.value)}

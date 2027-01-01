@@ -372,3 +372,21 @@ def explain_file_or_symbol_get(
     """GET query variant of file/symbol explanation."""
     req = FileExplanationRequest(file_path=file_path, symbol_name=symbol, depth=depth)
     return explain_file_or_symbol(analysis_id, req)
+
+
+@router.get("/{analysis_run_id}/handbook")
+def download_handbook(analysis_run_id: str):
+    """Download the whole repository as a Markdown handbook (zip)."""
+    import re
+    from fastapi.responses import Response
+    from devlensx.handbook import handbook_zip
+
+    snapshot, repo_model = _resolve_snapshot_and_model(analysis_run_id)
+    if not snapshot or not repo_model:
+        raise HTTPException(status_code=404, detail=f"Snapshot '{analysis_run_id}' not available. Analyze the repository first.")
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", str(repo_model.get("repo") or "repository")).strip("-.") or "repository"
+    return Response(
+        content=handbook_zip(repo_model),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{name}-handbook.zip"'},
+    )

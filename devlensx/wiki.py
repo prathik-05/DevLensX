@@ -786,7 +786,7 @@ def _build_overview_page(model: Dict[str, Any], repo_id: str, graph_store: Optio
     sections.append({
         "heading": _heading_sanitize("What This Project Does", 200),
         "content": _wiki_sanitize(p1_content, 3000),
-        "verdict": "Verified",
+        "verdict": "Unverified",
         "nodeId": primary_cls["name"] if primary_cls else None,
     })
     if primary_cls:
@@ -832,7 +832,7 @@ def _build_overview_page(model: Dict[str, Any], repo_id: str, graph_store: Optio
     sections.append({
         "heading": _heading_sanitize("Key Features & Capabilities", 200),
         "content": _wiki_sanitize(feat_content, 3000),
-        "verdict": "Verified",
+        "verdict": "Unverified",
     })
 
     # 3. Architecture & System Design
@@ -869,7 +869,7 @@ def _build_overview_page(model: Dict[str, Any], repo_id: str, graph_store: Optio
     sections.append({
         "heading": _heading_sanitize("Architecture & System Design", 200),
         "content": _wiki_sanitize("\n".join(arch_lines), 3000),
-        "verdict": "Verified",
+        "verdict": "Unverified",
     })
 
     # 4. Application Request Flow
@@ -890,7 +890,7 @@ def _build_overview_page(model: Dict[str, Any], repo_id: str, graph_store: Optio
     sections.append({
         "heading": _heading_sanitize("Application Request Flow", 200),
         "content": _wiki_sanitize(flow_content, 3000),
-        "verdict": "Verified",
+        "verdict": "Unverified",
     })
 
     # 5. Technology Stack & Dependencies
@@ -916,7 +916,7 @@ def _build_overview_page(model: Dict[str, Any], repo_id: str, graph_store: Optio
     sections.append({
         "heading": _heading_sanitize("Technology Stack & Dependencies", 200),
         "content": _wiki_sanitize("\n".join(tech_lines), 3000),
-        "verdict": "Verified",
+        "verdict": "Unverified",
     })
 
     # 6. Main Entry Points & Source Files
@@ -946,7 +946,7 @@ def _build_overview_page(model: Dict[str, Any], repo_id: str, graph_store: Optio
     sections.append({
         "heading": _heading_sanitize("Main Entry Points & Source Files", 200),
         "content": _wiki_sanitize("\n".join(entry_items) if entry_items else "Core components cataloged in AST.", 3000),
-        "verdict": "Verified",
+        "verdict": "Unverified",
     })
 
     return WikiPage(
@@ -978,7 +978,7 @@ def _build_getting_started_page(model: Dict[str, Any], repo_id: str) -> WikiPage
     sections.append({
         "heading": "Prerequisites",
         "content": "Verify your local environment has the required runtime toolchain:\n\n" + "\n".join(f"- **{p}**" for p in prereqs),
-        "verdict": "Verified",
+        "verdict": "Unverified",
     })
     
     install_cmd = info.get("install") or ("mvn clean install" if "java" in lang.lower() else ("npm install" if "type" in lang.lower() or "java" in lang.lower() else "pip install -r requirements.txt"))
@@ -990,22 +990,22 @@ def _build_getting_started_page(model: Dict[str, Any], repo_id: str) -> WikiPage
     sections.append({
         "heading": "Installation & Dependencies",
         "content": f"Install required dependencies declared in {manifest_list}:\n\n```bash\n{install_cmd}\n```",
-        "verdict": "Verified",
+        "verdict": "Unverified",
     })
     sections.append({
         "heading": "Building the Project",
         "content": f"Compile source code and assemble build artifacts:\n\n```bash\n{build_cmd}\n```",
-        "verdict": "Verified",
+        "verdict": "Unverified",
     })
     sections.append({
         "heading": "Running the Application",
         "content": f"Start the local runtime service:\n\n```bash\n{run_cmd}\n```\n\nThe server will bind and begin listening on its configured port.",
-        "verdict": "Verified",
+        "verdict": "Unverified",
     })
     sections.append({
         "heading": "Executing Test Suite",
         "content": f"Execute automated unit, integration, and regression suites:\n\n```bash\n{test_cmd}\n```",
-        "verdict": "Verified",
+        "verdict": "Unverified",
     })
     
     prod_classes = [c for c in classes if not c.get("is_test")]
@@ -1058,34 +1058,23 @@ def _build_components_page(model: Dict[str, Any], graph_store: Optional[Any]) ->
         callers = [simple_name(r.get("source", "")) for r in relationships if simple_name(r.get("target", "")) == name and simple_name(r.get("source", "")) != name]
         deps = [simple_name(r.get("target", "")) for r in relationships if simple_name(r.get("source", "")) == name and simple_name(r.get("target", "")) != name]
         
-        if st == "Controller":
-            resp = "Exposes HTTP presentation endpoints and coordinates user requests."
-        elif st == "Service":
-            resp = "Orchestrates business domain rules, manages workflows, and ensures transactional consistency."
-        elif st == "Repository":
-            resp = "Provides persistence abstraction and CRUD data operations against the database."
-        elif st in ("Entity", "Model"):
-            resp = "Domain model encapsulating state and business invariants."
-        else:
-            resp = f"Core subsystem component managing {name.lower()} operations."
-            
         content_lines = [
             f"- **Stereotype:** `{st}`",
-            f"- **Responsibility:** {resp}",
-            f"- **Used by:** {', '.join(f'`{cl}`' for cl in callers[:4]) if callers else 'Top-level / Entry point'}",
-            f"- **Uses:** {', '.join(f'`{dp}`' for dp in deps[:4]) if deps else 'Self-contained / Standard library'}",
+            f"- **Used by:** {', '.join(f'`{cl}`' for cl in callers[:4]) if callers else 'None found by parser'}",
+            f"- **Uses:** {', '.join(f'`{dp}`' for dp in deps[:4]) if deps else 'None found by parser'}",
         ]
         if methods:
             m_strs = [f"`{m.get('signature') or m.get('name')}`" for m in methods[:5]]
             content_lines.append(f"- **Key Methods:** {', '.join(m_strs)}")
-        l_start = c.get('line_start') or c.get('start_line') or 1
-        l_end = c.get('line_end') or c.get('end_line') or 1
-        content_lines.append(f"- **Source:** `{file_path}#L{l_start}-L{l_end}`")
+        l_start = c.get('line_start') or c.get('start_line')
+        l_end = c.get('line_end') or c.get('end_line')
+        loc = f"{file_path}#L{l_start}-L{l_end}" if (l_start and l_end) else (f"{file_path}#L{l_start}" if l_start else file_path)
+        content_lines.append(f"- **Source:** `{loc}`")
         
         sections.append({
             "heading": _heading_sanitize(f"{name} ({st})", 200),
             "content": _wiki_sanitize("\n\n".join(content_lines), 2000),
-            "verdict": "Verified",
+            "verdict": "Unverified",
             "nodeId": name,
             "file": file_path,
         })
@@ -1122,7 +1111,7 @@ def _build_data_model_page(model: Dict[str, Any]) -> WikiPage:
             "heading": _heading_sanitize("Entity-Relationship Model", 200),
             "content": _wiki_sanitize("Entity-relationship model derived from domain entity annotations and field relations.", 2000),
             "mermaid": er_mermaid,
-            "verdict": "Verified",
+            "verdict": "Unverified",
         })
         
     if entities:
@@ -1135,17 +1124,17 @@ def _build_data_model_page(model: Dict[str, Any]) -> WikiPage:
         sections.append({
             "heading": _heading_sanitize("Domain Entities & Schema", 200),
             "content": _wiki_sanitize("Catalog of domain entities defining database tables and schema invariants:\n\n" + "\n".join(ent_lines), 2000),
-            "verdict": "Verified",
+            "verdict": "Unverified",
         })
         
     if repos:
         repo_lines = []
         for r in repos[:8]:
-            repo_lines.append(f"- **`{r['name']}`** in `{r.get('file','')}` &mdash; Persistence contract providing entity queries and transactions.")
+            repo_lines.append(f"- **`{r['name']}`** in `{r.get('file','')}`")
         sections.append({
             "heading": _heading_sanitize("Persistence Repositories", 200),
             "content": _wiki_sanitize("Data access repositories executing query operations against persistence layer:\n\n" + "\n".join(repo_lines), 2000),
-            "verdict": "Verified",
+            "verdict": "Unverified",
         })
         
     if not sections:
@@ -1179,7 +1168,7 @@ def _build_configuration_page(model: Dict[str, Any], repo_id: str) -> WikiPage:
     sections.append({
         "heading": _heading_sanitize("Configuration Files & Environment", 200),
         "content": _wiki_sanitize("Key application configuration manifests managing runtime profiles and environment variables:\n\n" + "\n".join(f"- `{f}`" for f in cfg_files[:10]), 2000),
-        "verdict": "Verified",
+        "verdict": "Unverified",
     })
     
     if config_classes:
@@ -1187,7 +1176,7 @@ def _build_configuration_page(model: Dict[str, Any], repo_id: str) -> WikiPage:
         sections.append({
             "heading": _heading_sanitize("Programmatic Configuration Classes", 200),
             "content": _wiki_sanitize("Configuration classes defining middleware, security, and bean container specifications:\n\n" + "\n".join(cfg_lines), 2000),
-            "verdict": "Verified",
+            "verdict": "Unverified",
         })
         
     citations = [_make_ast_citation(c, model) for c in config_classes[:6]] if config_classes else []
@@ -1220,7 +1209,7 @@ def _build_references_page(model: Dict[str, Any]) -> WikiPage:
     sections.append({
         "heading": _heading_sanitize("Grounded Source Code Citations", 200),
         "content": _wiki_sanitize("All documented architecture, workflows, and symbols are strictly grounded in repository source files:\n\n" + "\n".join(ref_lines), 3000),
-        "verdict": "Verified",
+        "verdict": "Unverified",
     })
     
     return WikiPage(
@@ -1276,11 +1265,11 @@ def generate_wiki_pages(
             "heading": "System Dependency Graph",
             "content": f"Dependency edges derived from graph_store (fallback to AST relationships). Languages: {lang_label}.",
             "mermaid": arch_mermaid,
-            "verdict": "Verified",
+            "verdict": "Unverified",
         },
         {
             "heading": "Architecture Claims",
-            "content": "Verified via lightweight Critic check against AST + graph.",
+            "content": "Checked against AST and graph." if arch_claims else "No architecture claims checked.",
             "claims": arch_claims,
             "verdict": "Verified" if arch_claims else "Unverified",
         }
@@ -1292,7 +1281,7 @@ def generate_wiki_pages(
             "heading": "Request Flow Sequence",
             "content": "Endpoint->Service->Repository flow (skipped if no fidelity).",
             "mermaid": seq_mermaid,
-            "verdict": "Verified",
+            "verdict": "Unverified",
         })
     pages.append(WikiPage(
         id="architecture",
@@ -1301,7 +1290,7 @@ def generate_wiki_pages(
         summary="Layered architecture and dependency graph.",
         mermaid=arch_mermaid,
         sections=arch_sections,
-        badges=[{"section": s["heading"], "verdict": s.get("verdict","Verified")} for s in arch_sections],
+        badges=[{"section": s["heading"], "verdict": s.get("verdict", "Unverified")} for s in arch_sections],
         citations=[_make_ast_citation(c, model) for c in (classes if any(c.get("stereotype") in ("Controller", "Component", "Service") for c in classes) else prod_classes) if c.get("stereotype") in ("Controller", "Component", "Service")][:6] or [_make_ast_citation(c, model) for c in prod_classes[:4]]
     ))
 
@@ -1455,7 +1444,7 @@ def generate_wiki_pages(
         summary=_wiki_sanitize(f"Change Impact notes passthrough ({len([s for s in impact_sections if s.get('heading')!='No High-Impact Findings'])} findings).", 2000),
         mermaid=None,
         sections=impact_sections,
-        badges=[{"section": s["heading"], "verdict": s.get("verdict","Verified")} for s in impact_sections],
+        badges=[{"section": s["heading"], "verdict": s.get("verdict", "Unverified")} for s in impact_sections],
         citations=valid_citations[:5]
     ))
 
@@ -1538,7 +1527,7 @@ def _apply_narratives(
             s_what = {
                 "heading": _heading_sanitize("What This Project Does", 200),
                 "content": _wiki_sanitize(llm_purpose or "Repository overview and core domain logic.", 3000),
-                "verdict": "Verified",
+                "verdict": "Unverified",
                 "collapsible": False,
             }
 
@@ -1574,7 +1563,7 @@ def _apply_narratives(
             final_sections.append({
                 "heading": _heading_sanitize("Architecture Philosophy", 200),
                 "content": _wiki_sanitize(narratives.get("architecture", ""), 3000),
-                "verdict": "Verified",
+                "verdict": "Unverified",
                 "collapsible": False,
             })
 
@@ -1583,7 +1572,7 @@ def _apply_narratives(
             final_sections.append({
                 "heading": _heading_sanitize("Key Components (Ranked by Impact)", 200),
                 "content": _wiki_sanitize(narratives.get("components", ""), 3000),
-                "verdict": "Verified",
+                "verdict": "Unverified",
                 "collapsible": True,
             })
 
@@ -1595,7 +1584,7 @@ def _apply_narratives(
             final_sections.append({
                 "heading": _heading_sanitize("How a Request Flows", 200),
                 "content": _wiki_sanitize(narratives.get("flow", ""), 3000),
-                "verdict": "Verified",
+                "verdict": "Unverified",
                 "collapsible": True,
             })
 
@@ -1607,7 +1596,7 @@ def _apply_narratives(
             final_sections.append({
                 "heading": _heading_sanitize("Technology Choices & Rationale", 200),
                 "content": _wiki_sanitize(narratives.get("tech", ""), 3000),
-                "verdict": "Verified",
+                "verdict": "Unverified",
                 "collapsible": True,
             })
 
@@ -1622,7 +1611,7 @@ def _apply_narratives(
             final_sections.append({
                 "heading": _heading_sanitize("Risks, Trade-offs & Hotspots", 200),
                 "content": _wiki_sanitize(risks_txt, 3000),
-                "verdict": "Verified",
+                "verdict": "Unverified",
                 "collapsible": True,
             })
 
@@ -1631,12 +1620,12 @@ def _apply_narratives(
             final_sections.append({
                 "heading": _heading_sanitize("Where to Look Next", 200),
                 "content": _wiki_sanitize(narratives.get("next", ""), 2000),
-                "verdict": "Verified",
+                "verdict": "Unverified",
                 "collapsible": False,
             })
 
         overview.sections = final_sections
-        overview.badges = [{"section": s["heading"], "verdict": s.get("verdict", "Verified")} for s in overview.sections]
+        overview.badges = [{"section": s["heading"], "verdict": s.get("verdict", "Unverified")} for s in overview.sections]
 
         # Combine citations
         existing_cites = list(overview.citations or [])
@@ -1654,9 +1643,9 @@ def _apply_narratives(
         arch.sections.insert(0, {
             "heading": _heading_sanitize("Architecture Philosophy", 200),
             "content": _wiki_sanitize(narratives.get("architecture", ""), 3000),
-            "verdict": "Verified",
+            "verdict": "Unverified",
         })
-        arch.badges.insert(0, {"section": "Architecture Philosophy", "verdict": "Verified"})
+        arch.badges.insert(0, {"section": "Architecture Philosophy", "verdict": "Unverified"})
 
 
 def _enrich_with_depth(
@@ -1731,10 +1720,10 @@ def _enrich_with_depth(
                 overview.sections.append({
                     "heading": _heading_sanitize("Technology Stack & Next Steps", 200),
                     "content": _wiki_sanitize(detail_sec.get("content", ""), 2000),
-                    "verdict": "Verified",
+                    "verdict": "Unverified",
                     "collapsible": True,
                 })
-                overview.badges.append({"section": "Technology Stack & Next Steps", "verdict": "Verified"})
+                overview.badges.append({"section": "Technology Stack & Next Steps", "verdict": "Unverified"})
         except Exception:
             pass
 

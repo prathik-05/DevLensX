@@ -307,15 +307,14 @@ def create_digest(req: DigestRequest):
             pass
 
     if not source or source == "current":
-        # Resolve active repository from global_state
-        try:
-            from devlensx.api.main import global_state
-            brain = global_state.get("brain")
-            repo_model = repo_model or global_state.get("repo_model") or {}
-            source = (brain.repo_path if brain else None) or repo_model.get("repo_path") or os.getcwd()
-            analysis_run_id = analysis_run_id or (getattr(brain, "analysis_run_id", None) if brain else None)
-        except Exception:
-            source = os.getcwd()
+        # Resolve active repository from global_state; never fall back to the server's own folder.
+        from devlensx.api.main import global_state
+        brain = global_state.get("brain")
+        repo_model = repo_model or global_state.get("repo_model") or {}
+        source = (brain.repo_path if brain else None) or repo_model.get("repo_path") or ""
+        analysis_run_id = analysis_run_id or (getattr(brain, "analysis_run_id", None) if brain else None)
+        if not source:
+            raise HTTPException(status_code=400, detail="No repository is loaded. Analyze a repository or provide a source path first.")
 
     if not os.path.exists(source) and not (source.startswith("http://") or source.startswith("https://") or "github.com" in source):
         raise HTTPException(status_code=404, detail=f"Source path or repository not found: '{source}'")
@@ -340,14 +339,13 @@ def get_current_repo_digest():
     """
     analysis_run_id = None
     repo_model = None
-    try:
-        from devlensx.api.main import global_state
-        brain = global_state.get("brain")
-        repo_model = global_state.get("repo_model") or {}
-        source = (brain.repo_path if brain else None) or repo_model.get("repo_path") or os.getcwd()
-        analysis_run_id = getattr(brain, "analysis_run_id", None) if brain else None
-    except Exception:
-        source = os.getcwd()
+    from devlensx.api.main import global_state
+    brain = global_state.get("brain")
+    repo_model = global_state.get("repo_model") or {}
+    source = (brain.repo_path if brain else None) or repo_model.get("repo_path") or ""
+    analysis_run_id = getattr(brain, "analysis_run_id", None) if brain else None
+    if not source:
+        raise HTTPException(status_code=400, detail="No repository is loaded. Analyze a repository first.")
 
     return _run_ingest(source=source, analysis_run_id=analysis_run_id, repo_model=repo_model)
 
