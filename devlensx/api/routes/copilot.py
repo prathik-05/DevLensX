@@ -20,6 +20,7 @@ def ask_copilot(req: CopilotAskRequest):
 
     # Active run resolution — strictly isolated
     run_id = getattr(req, "analysis_run_id", None) or getattr(req, "repo_id", None)
+    resolved_run_id = ""
     repo_model = {}
     graph_store = None
     retriever = None
@@ -32,7 +33,7 @@ def ask_copilot(req: CopilotAskRequest):
             repo_model = {}
         if not repo_model or not repo_model.get("classes"):
             raise HTTPException(status_code=404, detail=f"UNKNOWN_RUN:{run_id} - Snapshot unavailable")
-        
+        resolved_run_id = str(run_id)
         try:
             from devlensx.chat.orchestrator import _intelligence_store
             intel = _intelligence_store.get(run_id)
@@ -46,6 +47,7 @@ def ask_copilot(req: CopilotAskRequest):
         repo_model = global_state.get("repo_model") or {}
         if not repo_model:
             raise HTTPException(status_code=400, detail="SNAPSHOT_UNAVAILABLE: No analysis_run_id specified and no repository loaded.")
+        resolved_run_id = str(global_state.get("analysis_run_id") or "")
         graph_store = global_state.get("graph_store")
         retriever = global_state.get("retriever")
 
@@ -72,10 +74,10 @@ def ask_copilot(req: CopilotAskRequest):
 
     # Calculate evidence-grounded impact without artificial multiplication or dummy filler
     if affected_names:
-        if run_id:
+        if resolved_run_id:
             try:
                 from devlensx.impact.analyzer import ImpactAnalyzer
-                impact_res = ImpactAnalyzer.analyze(affected_names[0], run_id)
+                impact_res = ImpactAnalyzer.analyze(affected_names[0], resolved_run_id)
                 if getattr(impact_res, "status", None) == "OK":
                     impact_data = {
                         "status": "AVAILABLE",
@@ -122,9 +124,54 @@ def ask_copilot(req: CopilotAskRequest):
 
     ans_text = result.get("answer", "")
 
-    # Run the frozen verifier on the answer text to expose per-claim statuses
-    # and explicitly flag sentences that matched no checkable claim pattern.
     import re as _re
+    raw_sents = [
+        s.strip()
+        for ln in ans_text.splitlines()
+        for s in _re.split(r"(?<=[.!?])\s+", ln.strip())
+        if len(s.strip()) >= 8 and not s.strip().startswith("#") and not s.strip().startswith("```")
+    ]
+
+    # Never label any claim Verified when there is no analysis_run_id to open proof from.
+    if not resolved_run_id:
+        return {
+            "analysis_run_id": "",
+            "answer": ans_text,
+            "plain_english": ans_text,
+            "recommendation": "Analyze a repository first so claims can be verified with openable source evidence.",
+            "citations": [],
+            "verdict": "NO_ANALYSIS_RUN",
+            "verification_notice": "Analyze a repository first",
+            "claim_checks": [],
+            "partly_checked_sentences": [],
+            "unchecked_sentences": raw_sents,
+            "where_to_edit": result.get("where_to_edit"),
+            "concept_info": result.get("concept_info"),
+            "affected_names": impact_data["affected_names"],
+            "suggested_follow_ups": [
+                "Explain how the application starts and executes its main workflow.",
+                "Where should I modify the code to add a feature?",
+                "Which tests cover this module?",
+                "What could break if I modify this module?"
+            ],
+            "impact": impact_data,
+            "evidence": {
+                "graph": False,
+                "ast": False,
+                "semgrep": False,
+                "structure": False,
+                "sources": []
+            },
+            "follow_up_suggestions": [
+                "Explain how the application starts and executes its main workflow.",
+                "Where should I modify the code to add a feature?",
+                "Which tests cover this module?",
+                "What could break if I modify this module?"
+            ]
+        }
+
+    # Run the frozen verifier on the answer text to expose per-claim statuses
+    # and explicitly flag sentences that are only partly checked or not checked at all.
     from devlensx.critic.claim_verifier import ClaimVerifierEngine
 
     raw_classes = repo_model.get("classes") or []
@@ -141,7 +188,7 @@ def ask_copilot(req: CopilotAskRequest):
         raw_classes,
         graph_edges=raw_edges,
         repository_id=repo_id_val,
-        analysis_run_id=run_id or "",
+        analysis_run_id=resolved_run_id,
         repo_root=repo_root_val,
     )
     claim_checks = [
@@ -157,24 +204,30 @@ def ask_copilot(req: CopilotAskRequest):
         for c in v_res.get("unsupported_claims", [])
     ]
     checked_texts = [str(c.get("text") or "").strip().lower() for c in claim_checks if c.get("text")]
-    raw_sents = [
-        s.strip()
-        for ln in ans_text.splitlines()
-        for s in _re.split(r"(?<=[.!?])\s+", ln.strip())
-        if len(s.strip()) >= 8 and not s.strip().startswith("#") and not s.strip().startswith("```")
-    ]
-    unchecked_sentences = [
-        s for s in raw_sents
-        if not any(ct and ct in s.lower().replace("`", "") for ct in checked_texts)
-    ]
+    partly_checked_sentences = []
+    unchecked_sentences = []
+    for s in raw_sents:
+        norm_s = s.lower().replace("`", "")
+        matched_cts = [ct for ct in checked_texts if ct and ct in norm_s]
+        if not matched_cts:
+            unchecked_sentences.append(s)
+            continue
+        remainder = norm_s
+        for ct in sorted(matched_cts, key=len, reverse=True):
+            remainder = remainder.replace(ct, " ")
+        # If >= 2 words remain outside the checked claim(s), the sentence says extra unchecked things.
+        if len(_re.findall(r"[a-z0-9_]+", remainder)) >= 2:
+            partly_checked_sentences.append(s)
 
     return {
+        "analysis_run_id": resolved_run_id,
         "answer": ans_text,
         "plain_english": ans_text,
         "recommendation": "Inspect highlighted components in Architecture Universe or Explorer.",
         "citations": result.get("citations", []),
         "verdict": result.get("verdict", "INSUFFICIENT_EVIDENCE" if not claim_checks else "PARTIALLY_VERIFIED"),
         "claim_checks": claim_checks,
+        "partly_checked_sentences": partly_checked_sentences,
         "unchecked_sentences": unchecked_sentences,
         "where_to_edit": result.get("where_to_edit"),
         "concept_info": result.get("concept_info"),

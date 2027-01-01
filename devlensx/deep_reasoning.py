@@ -212,6 +212,11 @@ class DeepReasoningEngine:
     def _get_llm(self):
         if self._llm is not None or get_llm_provider is None:
             return self._llm
+        import os
+        # Opt-in only: 7 synchronous LLM calls here stall /api/analyze for minutes on slow/offline keys.
+        if os.getenv("DEVLENSX_WIKI_AI_SUMMARY", "0") != "1":
+            self._llm = False
+            return self._llm
         try:
             self._llm = get_llm_provider("auto")
         except Exception:

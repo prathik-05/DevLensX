@@ -168,11 +168,14 @@ export interface AskClaimCheck {
 }
 
 export interface CopilotAskResponse {
+  analysis_run_id?: string;
   plain_english: string;
   recommendation: string;
   citations?: string[];
   verdict?: string;
+  verification_notice?: string;
   claim_checks?: AskClaimCheck[];
+  partly_checked_sentences?: string[];
   unchecked_sentences?: string[];
   impact: {
     directly_affected: number;

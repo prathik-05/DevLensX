@@ -22,6 +22,10 @@ from typing import Dict, Any, List, Optional, Tuple
 # ---------------------------------------------------------------------------
 
 def _get_llm():
+    import os
+    # Opt-in only: per-section synchronous LLM calls stall /api/analyze on slow/offline keys.
+    if os.getenv("DEVLENSX_WIKI_AI_SUMMARY", "0") != "1":
+        return None
     try:
         from devlensx.llm.provider import get_llm_provider
         provider = get_llm_provider("auto")

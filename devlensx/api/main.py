@@ -251,6 +251,7 @@ def analyze_repository(req: AnalyzeRequest):
             raise HTTPException(status_code=422, detail="No supported source files could be parsed in this repository.")
     except HTTPException:
         raise
+    except Exception as exc:
         t_total = round((time.perf_counter() - t_start) * 1000, 2)
         return {
             "repository": repo_path,

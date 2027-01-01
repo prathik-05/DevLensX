@@ -32,9 +32,12 @@ interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  analysisRunId?: string;
   citations?: string[];
   verdict?: string;
+  verificationNotice?: string;
   claimChecks?: AskClaimCheck[];
+  partlyCheckedSentences?: string[];
   uncheckedSentences?: string[];
   error?: boolean;
   timestamp: string;
@@ -176,7 +179,7 @@ export const AIAssistantView: React.FC = () => {
   // 1. Ask Repository State
   const { evidence, setEvidence, loading: resolvingSource, setLoading: setResolvingSource } = useEvidenceResolver();
 
-  const handleOpenCitation = async (rawCitation: string) => {
+  const handleOpenCitation = async (rawCitation: string, messageRunId?: string) => {
     if (!rawCitation || resolvingSource) return;
     setResolvingSource(true);
     setEvidenceError(null);
@@ -187,11 +190,11 @@ export const AIAssistantView: React.FC = () => {
     const lineStart = match && match[2] ? parseInt(match[2], 10) : 1;
     const lineEnd = match && match[3] ? parseInt(match[3], 10) : lineStart + 20;
 
-    const effectiveRunId = analysisId || analysisData?.analysis_run_id || '';
+    const effectiveRunId = messageRunId || analysisId || analysisData?.analysis_run_id || '';
     const effectiveRepo = analysisData?.repository || repoPath || 'Repository';
     if (!effectiveRunId) {
       setEvidence(null);
-      setEvidenceError('No completed analysis snapshot is loaded yet. Finish analyzing the repository to inspect source lines.');
+      setEvidenceError('Analyze a repository first to open source lines.');
       setResolvingSource(false);
       return;
     }
@@ -263,13 +266,17 @@ export const AIAssistantView: React.FC = () => {
       const history = messages.map(m => ({ q: m.role === 'user' ? m.content : '', a: m.role === 'assistant' ? m.content : '' }));
       const res = await askCopilot(q, history, repoName, analysisId || undefined);
 
+      const resolvedRunId = res.analysis_run_id || '';
       const assistantMsg: ChatMessage = {
         id: `asst-${Date.now()}`,
         role: 'assistant',
         content: res.plain_english || 'No response returned.',
-        citations: res.citations || [],
+        analysisRunId: resolvedRunId,
+        citations: resolvedRunId ? (res.citations || []) : [],
         verdict: res.verdict,
-        claimChecks: res.claim_checks || [],
+        verificationNotice: resolvedRunId ? res.verification_notice : (res.verification_notice || 'Analyze a repository first'),
+        claimChecks: resolvedRunId ? (res.claim_checks || []) : [],
+        partlyCheckedSentences: resolvedRunId ? (res.partly_checked_sentences || []) : [],
         uncheckedSentences: res.unchecked_sentences || [],
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
@@ -482,64 +489,94 @@ export const AIAssistantView: React.FC = () => {
                       {msg.role === 'user' ? (
                         <p className="whitespace-pre-wrap">{msg.content}</p>
                       ) : (
-                        renderAssistantMessage(msg.content, handleOpenCitation)
+                        renderAssistantMessage(msg.content, (cite) => handleOpenCitation(cite, msg.analysisRunId))
                       )}
                     </div>
 
                     {/* Per-claim verification statuses */}
                     {msg.role === 'assistant' && !msg.error && msg.id !== 'welcome' && (
                       <div className="mt-4 pt-3 border-t border-zinc-200 dark:border-zinc-800 space-y-3">
-                        <div>
-                          <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400 mb-2">
-                            Checked claims ({msg.claimChecks?.length || 0})
-                          </h3>
-                          {msg.claimChecks && msg.claimChecks.length > 0 ? (
-                            <ul className="space-y-2">
-                              {msg.claimChecks.map((claim, ci) => {
-                                const meta = CLAIM_STATUS_META[claim.ui_status];
-                                const refTarget = claim.line_reference || claim.file_path || '';
-                                return (
-                                  <li
-                                    key={claim.claim_id || ci}
-                                    className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#121316] p-3"
-                                  >
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                      <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded border ${meta.className}`}>
-                                        {meta.icon === 'check' && <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}
-                                        {meta.icon === 'tilde' && <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />}
-                                        {meta.icon === 'alert' && <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />}
-                                        <span>{meta.label}</span>
-                                      </span>
-                                      {refTarget && (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleOpenCitation(refTarget)}
-                                          title={refTarget}
-                                          className="max-w-full min-w-0 text-left break-all text-xs font-mono text-indigo-600 dark:text-indigo-400 hover:underline focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded"
-                                        >
-                                          {refTarget.split('/').pop() || refTarget}
-                                        </button>
-                                      )}
-                                    </div>
-                                    <p className="text-sm text-zinc-800 dark:text-zinc-200 mt-1.5">
-                                      {claim.text}
-                                    </p>
-                                    {claim.reason && (
-                                      <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                                        {claim.reason}
+                        {!msg.analysisRunId ? (
+                          <div className="rounded-md border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2">
+                            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>{msg.verificationNotice || 'Analyze a repository first'}</span>
+                          </div>
+                        ) : (
+                          <div>
+                            <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400 mb-2">
+                              Checked claims ({msg.claimChecks?.length || 0})
+                            </h3>
+                            {msg.claimChecks && msg.claimChecks.length > 0 ? (
+                              <ul className="space-y-2">
+                                {msg.claimChecks.map((claim, ci) => {
+                                  const meta = CLAIM_STATUS_META[claim.ui_status];
+                                  const refTarget = claim.line_reference || claim.file_path || '';
+                                  return (
+                                    <li
+                                      key={claim.claim_id || ci}
+                                      className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#121316] p-3"
+                                    >
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded border ${meta.className}`}>
+                                          {meta.icon === 'check' && <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}
+                                          {meta.icon === 'tilde' && <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />}
+                                          {meta.icon === 'alert' && <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />}
+                                          <span>{meta.label}</span>
+                                        </span>
+                                        {refTarget && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleOpenCitation(refTarget, msg.analysisRunId)}
+                                            title={refTarget}
+                                            className="max-w-full min-w-0 text-left break-all text-xs font-mono text-indigo-600 dark:text-indigo-400 hover:underline focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded"
+                                          >
+                                            {refTarget.split('/').pop() || refTarget}
+                                          </button>
+                                        )}
+                                      </div>
+                                      <p className="text-sm text-zinc-800 dark:text-zinc-200 mt-1.5">
+                                        {claim.text}
                                       </p>
-                                    )}
-                                  </li>
-                                );
-                              })}
+                                      {claim.reason && (
+                                        <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
+                                          {claim.reason}
+                                        </p>
+                                      )}
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            ) : (
+                              <p className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                                <MinusCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>No checkable relationship claims were matched in this answer.</span>
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Sentences containing a checked claim plus extra unchecked details */}
+                        {msg.partlyCheckedSentences && msg.partlyCheckedSentences.length > 0 && (
+                          <div>
+                            <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400 mb-2">
+                              Partly checked ({msg.partlyCheckedSentences.length})
+                            </h3>
+                            <ul className="space-y-1.5">
+                              {msg.partlyCheckedSentences.map((sent, si) => (
+                                <li
+                                  key={si}
+                                  className="flex items-start gap-2 text-xs text-zinc-700 dark:text-zinc-300 rounded-md border border-dashed border-amber-400/70 dark:border-amber-700 px-3 py-2"
+                                >
+                                  <span className="inline-flex items-center gap-1 shrink-0 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 font-medium border border-amber-300 dark:border-amber-700">
+                                    <HelpCircle className="w-3 h-3" aria-hidden="true" />
+                                    Partly checked
+                                  </span>
+                                  <span className="leading-relaxed">{sent}</span>
+                                </li>
+                              ))}
                             </ul>
-                          ) : (
-                            <p className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
-                              <MinusCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                              <span>No checkable relationship claims were matched in this answer.</span>
-                            </p>
-                          )}
-                        </div>
+                          </div>
+                        )}
 
                         {/* Sentences explicitly NOT checked by the verifier */}
                         {msg.uncheckedSentences && msg.uncheckedSentences.length > 0 && (
@@ -575,7 +612,7 @@ export const AIAssistantView: React.FC = () => {
                                 <button
                                   key={i}
                                   type="button"
-                                  onClick={() => handleOpenCitation(cite)}
+                                  onClick={() => handleOpenCitation(cite, msg.analysisRunId)}
                                   title={cite}
                                   className={`max-w-full min-w-0 text-left break-all text-xs font-mono px-2.5 py-1 rounded border transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                                     activeCitation === cite.replace(/^📍\s*/, '').trim()
@@ -673,6 +710,10 @@ export const AIAssistantView: React.FC = () => {
                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border ${CLAIM_STATUS_META.NOT_ENOUGH_EVIDENCE.className}`}>
                     <AlertTriangle className="w-3 h-3" aria-hidden="true" />
                     Not enough evidence
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300">
+                    <HelpCircle className="w-3 h-3" aria-hidden="true" />
+                    Partly checked
                   </span>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
                     <MinusCircle className="w-3 h-3" aria-hidden="true" />

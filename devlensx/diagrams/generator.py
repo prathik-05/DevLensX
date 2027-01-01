@@ -117,7 +117,7 @@ class DiagramGenerator:
     def _annotate_with_ai(self, diag: Diagram) -> None:
         """Enriches diagram description using configured AI provider without altering graph topology."""
         import os
-        if os.getenv("DEVLENSX_DIAGRAM_AI_SUMMARY", "1") == "0":
+        if os.getenv("DEVLENSX_DIAGRAM_AI_SUMMARY", "0") == "0":
             return
         try:
             from devlensx.llm.provider import get_llm_provider
