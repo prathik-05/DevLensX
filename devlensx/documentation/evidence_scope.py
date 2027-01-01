@@ -46,9 +46,8 @@ class EvidenceScopeBuilder:
         elif target_symbols:
             matched_symbols = [c for c in all_classes if c.get("name") in target_symbols]
         else:
-            # Domain / Overview fallback
-            from devlensx.deep_reasoning import is_prod_component
-            matched_symbols = [c for c in all_classes if is_prod_component(c)][:25]
+            # No target files or symbols: do not reuse generic fallback symbols as page claims.
+            matched_symbols = []
 
         # 2. Filter Relationships
         symbol_names = set(c["name"] for c in matched_symbols)

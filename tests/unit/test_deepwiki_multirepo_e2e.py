@@ -138,7 +138,7 @@ class TestClaimVerificationInvariants:
             {"name": "Main", "file": "src/Main.java", "line_start": 1, "line_end": 20, "stereotype": "Component"},
             {"name": "Board", "file": "src/Board.java", "line_start": 1, "line_end": 50, "stereotype": "Component"},
         ]
-        relationships = [{"source": "Main", "target": "Board"}]
+        relationships = [{"source": "Main", "target": "Board", "type": "CALLS"}]
 
         raw_claim = AtomicClaim(
             subject="Main",

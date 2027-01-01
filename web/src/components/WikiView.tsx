@@ -14,8 +14,6 @@ import {
 } from 'lucide-react';
 import { useWikiContext, type WikiPageTreeItem } from '../wikiContext';
 import { useWorkspaceContext } from '../workspaceContext';
-import { EvidenceBadge } from './EvidenceBadge';
-import type { Verdict } from '../evidence';
 import mermaid from 'mermaid';
 import { GlassPanel } from './GlassPanel';
 import { Badge } from './Badge';
@@ -153,15 +151,6 @@ function groupByCategory(tree: WikiPageTreeItem[]): Record<Category, WikiPageTre
     grouped[cat].push(item);
   });
   return grouped;
-}
-
-function verdictToBadge(verdict?: string | null): Verdict {
-  if (!verdict) return 'NOT_VERIFIED';
-  const v = verdict.toUpperCase();
-  if (v === 'VERIFIED' || v.startsWith('VERIFIED')) return 'VERIFIED';
-  if (v.includes('SUGGESTION') || v.includes('AI_SUGGESTION')) return 'AI_SUGGESTION';
-  if (v.includes('INSUFFICIENT')) return 'INSUFFICIENT_EVIDENCE';
-  return 'NOT_VERIFIED';
 }
 
 const MermaidBlock: React.FC<{ code: string; onExpand?: () => void; isModal?: boolean }> = ({ code, onExpand, isModal = false }) => {
@@ -525,7 +514,6 @@ interface SectionViewProps {
 }
 
 const SectionView: React.FC<SectionViewProps> = ({ section, idx, pagesSummary, pageTree, onNavigate, onExpandDiagram }) => {
-  const verdict: Verdict = verdictToBadge(section.verdict);
   const headingText = cleanHeading(section.heading);
   const anchor = `sec-${idx}-${String(headingText || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`;
   const hasMermaid = !!section.mermaid;
@@ -535,7 +523,6 @@ const SectionView: React.FC<SectionViewProps> = ({ section, idx, pagesSummary, p
       <div className="flex items-start justify-between gap-4 pb-3 border-b" style={{ borderColor: 'var(--dl-panel-border)' }}>
         <div className="flex-1">
           <h3 className="text-[15px] font-semibold text-slate-900 dark:text-white mb-1.5">{headingText}</h3>
-          <EvidenceBadge verdict={verdict} />
         </div>
       </div>
 
@@ -955,7 +942,9 @@ export const WikiView: React.FC = () => {
             <div className="mx-auto" style={{ maxWidth: '720px' }}>
               <div className="border-b pb-3 flex items-center justify-between gap-3" style={{ borderColor: 'var(--dl-panel-border)' }}>
                 <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">{activePageContent.title}</h2>
-                <Badge variant="finding-perf" size="sm">{activePageContent.type || activePageContent.status || 'VERIFIED'}</Badge>
+                {activePageContent.type && (
+                  <Badge variant="finding-perf" size="sm">{activePageContent.type}</Badge>
+                )}
               </div>
 
               {activePageContent.summary && (
