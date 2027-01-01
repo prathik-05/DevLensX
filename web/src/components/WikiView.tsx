@@ -158,7 +158,7 @@ function groupByCategory(tree: WikiPageTreeItem[]): Record<Category, WikiPageTre
 function verdictToBadge(verdict?: string | null): Verdict {
   if (!verdict) return 'NOT_VERIFIED';
   const v = verdict.toUpperCase();
-  if (v === 'VERIFIED' || v.includes('VERIFIED')) return 'VERIFIED';
+  if (v === 'VERIFIED' || v.startsWith('VERIFIED')) return 'VERIFIED';
   if (v.includes('SUGGESTION') || v.includes('AI_SUGGESTION')) return 'AI_SUGGESTION';
   if (v.includes('INSUFFICIENT')) return 'INSUFFICIENT_EVIDENCE';
   return 'NOT_VERIFIED';
@@ -556,7 +556,7 @@ const SectionView: React.FC<SectionViewProps> = ({ section, idx, pagesSummary, p
             </div>
             <div className="space-y-1">
               {section.claims.map((cl: any, ci: number) => {
-                const isVerified = String(cl.verdict || '').includes('VERIFIED');
+                const isVerified = String(cl.verdict || '').startsWith('VERIFIED');
                 const isInsufficient = String(cl.verdict || '').includes('INSUFFICIENT');
                 return (
                   <div

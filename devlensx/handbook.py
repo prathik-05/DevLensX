@@ -103,7 +103,11 @@ def _readme_intro(model: Dict[str, Any]) -> str:
             text = path.read_text(encoding="utf-8", errors="replace")[:20000]
             for block in re.split(r"\n\s*\n", text):
                 block = block.strip()
-                if len(block) > 60 and block[0] not in "#![<|`=-":
+                if block[:1] in "#![<|`=-" or "](" in block.split("\n")[0][:40]:
+                    continue
+                # Skip paragraphs that are mostly links; keep real prose.
+                prose = re.sub(r"\[[^\]]*\](\([^)]*\)|\[[^\]]*\])|https?://\S+", "", block)
+                if len(prose.strip()) > 80:
                     return block[:1200]
     return ""
 
@@ -163,9 +167,12 @@ def _traces(model: Dict[str, Any], ix: _Index) -> str:
         seen = {start}
 
         def walk(name: str, depth: int) -> None:
+            targets: Dict[str, List[str]] = defaultdict(list)
             for rel, dst in sorted(ix.uses.get(name, ())):
+                targets[dst].append(rel)
+            for dst, rels in sorted(targets.items()):
                 repeat = dst in seen
-                out.append(f"{'  ' * depth}- {rel} `{dst}`" + (" (shown above)" if repeat else ""))
+                out.append(f"{'  ' * depth}- {', '.join(rels)} `{dst}`" + (" (shown above)" if repeat else ""))
                 if not repeat and depth < 2:
                     seen.add(dst)
                     walk(dst, depth + 1)
@@ -228,7 +235,8 @@ def _gaps(model: Dict[str, Any], ix: _Index) -> str:
            f"- Relationships that could not be matched to one type: {ix.unresolved}",
            f"- Names shared by several types: {', '.join(ix.duplicates) or 'none'}",
            "- Behaviour that only appears at run time (configuration, reflection, dynamic calls) is not covered.",
-           "- Files in unsupported languages are not covered."]
+           "- Files in unsupported languages are not covered.",
+           "- A type used only inside a method body or signature may be missing from Uses."]
     errors = model.get("parse_errors") or []
     out.append(f"- Files that failed to parse: {len(errors)}")
     out += [f"  - `{e.get('file')}`" for e in errors]

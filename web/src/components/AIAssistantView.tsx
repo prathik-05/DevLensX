@@ -234,7 +234,7 @@ export const AIAssistantView: React.FC = () => {
         role: 'assistant',
         content: res.plain_english || 'No response returned.',
         citations: (res as any).citations || [],
-        verdict: (res as any).verdict || 'VERIFIED_EVIDENCE',
+        verdict: (res as any).verdict || 'NOT_VERIFIED',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
 
@@ -389,13 +389,13 @@ export const AIAssistantView: React.FC = () => {
                     <span className="text-[9px] text-neutral-400 dark:text-zinc-500">{msg.timestamp}</span>
                     {msg.verdict && (
                       <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 border rounded-sm ${
-                        msg.verdict.includes('VERIFIED')
+                        msg.verdict.startsWith('VERIFIED')
                           ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
                           : msg.verdict.includes('SUGGESTION')
                           ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700'
                           : 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-700'
                       }`}>
-                        {msg.verdict.includes('VERIFIED') ? '✓ ' : msg.verdict.includes('SUGGESTION') ? '~ ' : '✗ '}
+                        {msg.verdict.startsWith('VERIFIED') ? '✓ ' : msg.verdict.includes('SUGGESTION') ? '~ ' : '✗ '}
                         {msg.verdict}
                       </span>
                     )}

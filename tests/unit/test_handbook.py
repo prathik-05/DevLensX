@@ -67,3 +67,19 @@ def test_zip_contains_index_and_links_resolve():
     index = build_handbook(MODEL)["README.md"]
     for part in index.split("](")[1:]:
         assert part.split(")")[0] in names
+
+
+def test_two_relationship_types_to_one_target_print_once():
+    model = dict(MODEL, relationships=MODEL["relationships"] + [
+        {"source": "OwnerController", "target": "OwnerRepository", "type": "depends_on"}])
+    trace = build_handbook(model)["03-request-traces.md"]
+    assert trace.count("`OwnerRepository`") == 1
+    assert "DEPENDS_ON, INJECTS `OwnerRepository`" in trace
+
+
+def test_readme_intro_skips_link_paragraph(tmp_path):
+    (tmp_path / "README.md").write_text(
+        "# App\n\nSee the presentation here [slides](https://example.com/a-very-long-link-to-old-slides/deck)\n\n"
+        "This application manages pet owners, their pets and the visits they make to a veterinary clinic.\n")
+    overview = build_handbook(dict(MODEL, repo_path=str(tmp_path)))["01-overview.md"]
+    assert "manages pet owners" in overview and "presentation" not in overview
