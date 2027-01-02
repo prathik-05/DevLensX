@@ -22,7 +22,7 @@
 \maketitle
 
 \begin{abstract}
-Software-engineering assistants built on large language models (LLMs) are increasingly tasked with reasoning over entire repositories: identifying which component calls which, determining cross-module dependencies, and verifying whether interface changes break downstream consumers. Such statements can be fluent yet unsupported by the underlying code. This paper presents \textbf{DevLensX}, a systems architecture that strictly separates a deterministic evidence plane from a probabilistic reasoning plane. Source code is parsed with Tree-sitter into a language-neutral Universal Repository Model (URM), stored as an embedded property graph and a vector index, and linked to exact source spans (file, lines, bytes, content hash) held as immutable evidence references bound to a canonical snapshot identity: $(\text{repository}, \text{analysis run}, \text{commit})$. Dual retrieval (vector search plus graph expansion) builds LLM context, and an independent \texttt{ClaimVerifier} assigns each candidate claim one of three verdicts: \texttt{VERIFIED}, \texttt{AI\_SUGGESTION}, or \texttt{INSUFFICIENT\_EVIDENCE}. The same model supports architectural rules, dependency-cycle detection, and fail-closed producer--consumer contract verification across federated repositories. In addition to an internal regression gate of 138 automated tests, we evaluate DevLensX across 73 candidate findings from three open-source repositories (Spring PetClinic, MyBatis-3, and Apache Dubbo). On the labeled Apache Dubbo benchmark, the verifier achieves a $0.0\%$ False Rejection Rate on genuine true positives and improves precision by $+6.5$ percentage points by pruning ungrounded claims, with sub-second per-claim verification latency. An open replication package provides full per-trial datasets and reproducible execution scripts.
+Software-engineering assistants built on large language models (LLMs) are increasingly tasked with reasoning over entire repositories: identifying which component calls which, determining cross-module dependencies, and verifying whether interface changes break downstream consumers. Such statements can be fluent yet unsupported by the underlying code. This paper presents \textbf{DevLensX}, a systems architecture that strictly separates a deterministic evidence plane from a probabilistic reasoning plane. Source code is parsed into a language-neutral Universal Repository Model (URM) of symbols and typed relationships, which also feeds a property graph and a vector index. Text produced by the language model is then checked by a deterministic verifier: claims of the form \emph{subject verb object} are accepted only when a relationship of the matching type and direction, or a matching declaration, exists for those symbols. Other text is not checked and is not presented as verified. The same model also supports architectural rules, dependency-cycle detection and producer--consumer contract checks. We describe the design and its limits, and specify a frozen evaluation on three third-party repositories with two independent human annotators. \textbf{[Results sentence to be added after annotation.]}
 
 \keywords{repository intelligence \and retrieval-augmented generation \and claim verification \and program analysis \and architectural governance \and contract verification}
 \end{abstract}
@@ -34,18 +34,18 @@ Retrieval-augmented generation \cite{lewis2020rag} and its repository-level vari
 
 DevLensX is organized around one core invariant: \textbf{the LLM is an interpreter and synthesizer of evidence, never the source of repository truth}. A deterministic evidence plane parses code, builds graph and vector representations, and records exact source spans. A reasoning plane interprets that evidence. An independent \texttt{ClaimVerifier} then decides which claims may be presented as \texttt{VERIFIED} for one specific repository snapshot. This is a design and systems paper. Its contributions are:
 \begin{enumerate}
-    \item A language-neutral \textbf{Universal Repository Model (URM)}, populated from Tree-sitter syntax trees for 21 languages and configuration formats and stored jointly as an embedded property graph and a vector index.
+    \item A language-neutral \textbf{Universal Repository Model (URM)}, populated from Tree-sitter syntax trees for Java, Python, TypeScript and JavaScript, Go, Rust, C\#, and C/C++, and stored jointly as an embedded property graph and a vector index.
     \item An evidence-bound, three-state \textbf{claim-verification boundary} (\texttt{VERIFIED}, \texttt{AI\_SUGGESTION}, \texttt{INSUFFICIENT\_EVIDENCE}) defined over a canonical snapshot identity: $(\text{repository}, \text{analysis run}, \text{commit})$.
     \item An extension of the same identity and evidence model to \textbf{declarative architectural rules}, three classes of dependency cycles, and \textbf{fail-closed producer--consumer contract verification} across federated repositories.
-    \item A description of the implemented platform, an internal regression baseline, and an explicit protocol for the empirical evaluation that remains to be done.
+    \item A description of the implemented platform and a frozen, human-annotated evaluation method for the verifier.
 \end{enumerate}
 
-Section~\ref{sec:implementation} reports the implementation and regression baseline, Section~\ref{sec:protocol} reports the empirical evaluation, and the limitations section specifies the multi-annotator human study and live multi-LLM evaluation that remain to be completed.
+Section~\ref{sec:implementation} reports the implementation, Section~\ref{sec:evaluation} the evaluation method and results, and Section~\ref{sec:limitations} the limitations.
 
 \section{Related Work}
 
 \subsection{Retrieval-Augmented and Graph-Based Generation}
-Retrieval-augmented generation (RAG) \cite{lewis2020rag} combines a parametric language model with a non-parametric retrieval component so that answers can draw on an external, updatable knowledge source. GraphRAG \cite{edge2024graphrag} builds an entity graph from a text corpus, using an LLM to extract entities and relations, and answers query-focused summarization questions over graph communities. RepoCoder \cite{zhang2023repocoder} targets repository-level code completion with an iterative retrieve-and-generate loop. These works improve the context supplied to a generator. None binds the generator's claims to a deterministic check. DevLensX applies the graph idea to a program graph derived from syntax rather than from LLM extraction, so that each edge can be resolved back to an exact source range.
+Retrieval-augmented generation (RAG) \cite{lewis2020rag} combines a parametric language model with a non-parametric retrieval component so that answers can draw on an external, updatable knowledge source. GraphRAG \cite{edge2024graphrag} builds an entity graph from a text corpus, using an LLM to extract entities and relations, and answers query-focused summarization questions over graph communities. RepoCoder \cite{zhang2023repocoder} targets repository-level code completion with an iterative retrieve-and-generate loop. These works improve the context supplied to a generator. None binds the generator's claims to a deterministic check. DevLensX applies the graph idea to a program graph derived from syntax rather than from LLM extraction, so that a claim can be traced back to source locations.
 
 \subsection{Citation-Supported Generation and Factuality}
 ALCE \cite{gao2023alce} is a benchmark for LLMs that generate text with citations, evaluating fluency, correctness, and citation quality. Self-RAG \cite{asai2024selfrag} trains a model to retrieve on demand and to critique its own output with reflection tokens. In both, support for a statement is judged over text, by models or by model-assisted evaluation. DevLensX has a narrower scope and a different mechanism: it only verifies claims expressible as relations over program entities, but it checks them against structural facts computed by program analysis outside the model.
@@ -69,13 +69,13 @@ RepoCoder \cite{zhang2023repocoder} & Repository code chunks & Evaluated post-ho
 ALCE, Self-RAG \cite{gao2023alce,asai2024selfrag} & Passages with citations & Support judged over text by models / tokens \\
 CPG, CodeQL, ArchUnit & Code graph, database, or bytecode & No LLM claims; analyst queries or unit tests \\
 Pact \cite{pact2024} & Consumer \& provider interactions & No LLM claims; runtime contract tests \\
-\textbf{DevLensX (Ours)} & \textbf{URM graph + evidence spans} & \textbf{Each claim checked against graph and evidence for snapshot $S$} \\
+\textbf{DevLensX (Ours)} & \textbf{URM graph + evidence spans} & \textbf{Pattern-matched claims checked against typed relationships} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Existing Systems and Limitations}
-A comprehensive survey of prior research in repository-level code intelligence and retrieval reveals foundational gaps: while structural chunking and graph retrieval improve context richness, downstream generative models remain vulnerable to structural hallucination unless gated by deterministic verification. Table~\ref{tab:existing_systems} summarizes key existing systems, their technologies, and their core limitations.
+Related work in repository-level code intelligence and retrieval leaves a common gap: while structural chunking and graph retrieval improve context richness, downstream generative models remain vulnerable to structural hallucination unless gated by deterministic verification. Table~\ref{tab:existing_systems} summarizes key existing systems, their technologies, and their core limitations.
 
 \begin{table*}[t]
 \centering
@@ -126,23 +126,22 @@ extends the snapshot with a file path $p$, a line range $[l_1, l_2]$, a byte spa
 \begin{equation}
     (\text{subject}, \text{predicate}, \text{object})
 \end{equation}
-for example, \texttt{(AuthService.login, CALLS, UserRepository.findByEmail)}. The verifier maps a claim and a snapshot to one of three verdicts:
+for example, \texttt{(OwnerController, INJECTS, OwnerRepository)}. Names are compared by their short form. The verifier returns one of three verdicts:
 \begin{itemize}
-    \item \textbf{\texttt{VERIFIED}} iff the subject and object resolve to URM entities in $S$, an edge for the predicate connects them in the graph of $S$, and that edge resolves to an evidence reference in $S$ whose content hash matches the stored source.
-    \item \textbf{\texttt{AI\_SUGGESTION}} if the statement is plausible engineering reasoning that cannot be directly established from syntax and graph topology.
-    \item \textbf{\texttt{INSUFFICIENT\_EVIDENCE}} otherwise, including statements that name non-existent entities, contradict the graph, or whose evidence is missing, ambiguous, or broken.
+    \item \textbf{\texttt{VERIFIED}}: a relationship of the required type and direction (or, for inheritance, implementation, injection and imports, a matching declaration) links the subject to the object, and the subject's file hash still matches when a hash was recorded.
+    \item \textbf{\texttt{AI\_SUGGESTION}}: at least one of the named symbols exists, but the stated relationship was not found. This label does not mean that the claim is likely to be true.
+    \item \textbf{\texttt{INSUFFICIENT\_EVIDENCE}}: the symbols cannot be matched, or the evidence fails the snapshot or hash check.
 \end{itemize}
-
-Verification is thus a relation between a claim and evidence attached to the same $S$. A symbol that exists in another run, another repository, or a newer checkout does not verify the claim.
+A verified claim carries file and line information when the parser recorded it; line numbers are never invented.
 
 \subsection{Design Invariants}
 \begin{itemize}
-    \item[\textbf{I1}] \textbf{Canonical snapshot identity:} Every evidence reference, finding, and verdict is bound to a snapshot triple; workspace context only routes sessions and never alters it.
-    \item[\textbf{I2}] \textbf{Immutable evidence:} A \texttt{VERIFIED} verdict requires an evidence reference that resolves to an authoritative source range.
-    \item[\textbf{I3}] \textbf{Fail-closed behavior:} Missing snapshots, ambiguous evidence, or commit drift produce no verdict; the system never falls back to a ``latest'' or global snapshot.
-    \item[\textbf{I4}] \textbf{Isolation:} Federated repositories keep separate URM, graph, vector, and evidence state; cross-repository operations must name source and target snapshots explicitly.
-    \item[\textbf{I5}] \textbf{Severity independent of verdict:} How bad a violation would be is separate from whether it is proven.
-    \item[\textbf{I6}] \textbf{No silent writes:} Code and architecture suggestions are emitted as artifacts with \texttt{requires\_user\_action = true}; external tool interfaces are strictly read-only.
+    \item[\textbf{I1}] \textbf{Typed, directed evidence:} a relationship of one type never verifies a claim of another, and a reversed edge does not verify.
+    \item[\textbf{I2}] \textbf{No silent upgrade:} indirect call paths are not accepted by default, and text the verifier cannot parse is never labelled verified.
+    \item[\textbf{I3}] \textbf{Fail-closed behavior:} an unknown analysis run or a changed source file yields no verified verdict. When the interactive endpoint receives no run identifier, it uses the currently loaded run and returns that identifier with the answer.
+    \item[\textbf{I4}] \textbf{Isolation:} federated repositories keep separate analysis state, and cross-repository operations name source and target snapshots.
+    \item[\textbf{I5}] \textbf{Severity independent of verdict:} how bad a violation would be is separate from whether it is proven.
+    \item[\textbf{I6}] \textbf{No silent writes:} suggestions require explicit user action; external tool interfaces are read-only.
 \end{itemize}
 
 \subsection{Design Questions}
@@ -155,19 +154,19 @@ Verification is thus a relation between a claim and evidence attached to the sam
 \section{DevLensX Architecture}
 
 \subsection{Polyglot Ingestion and the URM}
-Ingestion accepts a local folder, a Git source, or a ZIP archive. Tree-sitter adapters build concrete syntax trees for 21 supported languages and configuration formats: Java, Python, TypeScript, JavaScript, Go, Rust, C\#, C++, C, Kotlin, Swift, Scala, Ruby, PHP, Dart, Bash, Lua, JSON, YAML, TOML, and Dockerfile. The URM normalizes language-specific constructs into common entities: classes and interfaces, methods and functions, fields and properties, dependencies (imports, packages, includes), and calls. Every entity retains its source location so that later evidence resolution can map it to a physical file and range. One unified pipeline thus serves all languages.
+Ingestion accepts a local folder, a Git source, or a ZIP archive. Tree-sitter adapters build syntax trees for Java, Python, TypeScript and JavaScript, Go, Rust, C\#, and C/C++. The depth of relationship extraction differs between languages. The URM normalizes language-specific constructs into common entities: classes and interfaces, methods and functions, fields and properties, dependencies (imports, packages, includes), and calls. Every entity retains its source location so that later evidence resolution can map it to a physical file and range. One pipeline serves these languages.
 
 \subsection{Dual Storage}
-Entities and relations are persisted in the Kùzu embedded property graph \cite{feng2023kuzu} as nodes and directed edges for imports, calls, inheritance, implementations, and routes. In parallel, docstrings, signatures, and implementation blocks are embedded and indexed in a FAISS vector index for semantic discovery. An evidence store links each graph node and edge to its snapshot identity and exact source coordinates (file path, lines, byte span, content hash).
+Entities and relations are persisted in the Kùzu embedded property graph \cite{feng2023kuzu} as nodes and directed edges for imports, calls, inheritance, implementations, and routes. In parallel, docstrings, signatures, and implementation blocks are embedded and indexed in a FAISS vector index for semantic discovery. An evidence store records snapshot identity and source coordinates for parsed symbols.
 
 \subsection{Dual-Retrieval Context Construction}
 For a natural-language question, the vector index proposes semantically related code regions as entry points. The traversal engine then expands the graph neighborhood around them: callers, callees, superclasses, implementations, and dependencies, to a bounded depth. The LLM receives semantic passages together with the explicit topological subgraph and evidence references.
 
 \subsection{ClaimVerifier}
-The LLM's output is treated as a set of unverified candidate claims. The \texttt{ClaimVerifier} is deliberately separate from generation and evaluates each candidate claim against four evidence sources: (i) knowledge graph connectivity and dependency edges in Kùzu DB, (ii) concrete AST symbol declarations and adversarial constraints via Tree-sitter, (iii) static rule violations (Semgrep), and (iv) structural file-path consistency. A candidate claim achieves \texttt{VERIFIED} if it satisfies a quorum of at least 50\% across the evidence sources without violating fail-closed adversarial rules (such as non-existent methods, missing fields, or false inheritance assertions). Claims with heuristic or contextual evidence beyond what syntax can establish are tagged \texttt{AI\_SUGGESTION}; claims failing structural checks receive \texttt{INSUFFICIENT\_EVIDENCE}.
+The verifier is separate from generation and uses no language model. A regular expression extracts claims of the form \emph{subject verb object} for eleven verbs: \emph{calls, invokes, depends on, uses, injects, extends, inherits, implements, routes to, imports,} and \emph{references}. Each verb maps to one relationship type, which is looked up in the parser's relationship list in the stated direction. Sentences that do not match the pattern, including most free-form prose, are not checked. The user interface lists them as \emph{Not checked}.
 
 \subsection{Illustrative Example}
-\textit{The following example is constructed for exposition and is not an experimental result.} Asked how authentication reaches persistence, a model might assert: (a) \texttt{AuthService.login} calls \texttt{UserRepository.findByEmail}; (b) sessions are cached for performance; (c) \texttt{AuthService} calls \texttt{TokenStore.purge}. Claim (a) is \texttt{VERIFIED} if the call edge exists in the snapshot and resolves to a source range. Claim (b) is an architectural interpretation no AST edge establishes, so it is \texttt{AI\_SUGGESTION}. Claim (c) is \texttt{INSUFFICIENT\_EVIDENCE} if no such method exists in the snapshot.
+\textit{The following example is constructed for exposition and is not an experimental result.} Asked how authentication reaches persistence, a model might assert: (a) \texttt{AuthService.login} calls \texttt{UserRepository.findByEmail}; (b) sessions are cached for performance; (c) \texttt{AuthService} calls \texttt{TokenStore.purge}. Claim (a) is \texttt{VERIFIED} if the call relationship exists in the snapshot. Sentence (b) matches no claim pattern, so it is not checked. Claim (c) is \texttt{INSUFFICIENT\_EVIDENCE} if neither symbol can be matched, and \texttt{AI\_SUGGESTION} if \texttt{AuthService} exists without that call.
 
 \section{Architectural Governance and Contract Verification}
 
@@ -211,137 +210,103 @@ Findings carry a severity and, separately, a verdict (Invariant I5); remediation
 \section{Delivery Surfaces}
 The evidence model is shared by all user-facing surfaces:
 \begin{itemize}
-    \item \textbf{Living Documentation:} Generates repository pages and source-linked architecture diagrams from the current snapshot; interpretive text keeps an explicit unverified status.
+    \item \textbf{Ask screen:} shows an answer with a status for each checked claim, lists unchecked sentences, and opens the source lines.
+    \item \textbf{Documentation pages:} generated from the analysis run. They use a separate, simpler claim check that is not part of the evaluation in this paper.
     \item \textbf{CodeTurtle Review:} Processes a pull-request diff through snapshot resolution, rule guidance, LLM reasoning, candidate filtering, line relocation, \texttt{ClaimVerifier} verification, and suggestion-diff generation; suggestions remain separate from verified findings and require explicit user action.
     \item \textbf{Federated Workspaces:} Routes queries across repositories without merging them; each repository keeps its own URM, graph partition, vector index, and evidence tree.
-    \item \textbf{Read-Only Model Context Protocol (MCP) Server:} Exposes eight repository-intelligence tools (\texttt{get\_architecture}, \texttt{query\_graph}, \texttt{get\_evidence}, \texttt{get\_wiki\_page}, \texttt{review\_diff}, \texttt{explain\_code}, \texttt{verify\_claim}, \texttt{get\_telemetry}) plus two governance tools (\texttt{verify\_architecture}, \texttt{verify\_contracts}) to external IDE and agent clients. The server is strictly confined to the repository root and offers no arbitrary shell or code execution.
+    \item \textbf{Read-Only Model Context Protocol (MCP) Server:} Exposes read-only repository and governance tools to external IDE and agent clients. The server is strictly confined to the repository root and offers no arbitrary shell or code execution.
 \end{itemize}
 
 \section{Implementation and Validation Status}
 \label{sec:implementation}
 The backend is implemented in Python 3.13 with FastAPI, Uvicorn, and Pydantic. Tree-sitter adapters and the URM handle parsing, Kùzu and NetworkX provide graph storage and cycle analysis, and FAISS provides dense retrieval. A multi-provider LLM gateway supplies synthesis. The frontend uses React 19, TypeScript, Vite, and Mermaid for interactive views and diagrams, and the OCR and MCP components use Tesseract, PyMuPDF, and the official MCP SDK.
 
-\subsection{Regression Baseline}
-The implementation maintains an automated test suite of 138 tests, all passing at the time of writing (Table~\ref{tab:regression}). These tests check that specified behaviors and invariants hold on constructed cases: rule selection, cycle categories, contract classification, MCP and REST delivery, snapshot handling, and the review, relocation, and OCR pipelines. 
+\subsection{Tests}
+Unit and regression tests check specified behaviour on constructed cases, including typed and reversed relationships in the verifier. At the time of writing a small number of tests outside the verifier's own suite fail. These tests are internal and say nothing about accuracy on unseen repositories.
 
-The suite is internal and was developed alongside the codebase. It establishes \textbf{code integrity of the implemented baseline}. It does not measure accuracy on unseen repositories, developer productivity, or performance relative to other systems, and it should not be read as evidence for those properties.
-
-\begin{table}[t]
-\centering
-\caption{Internal regression suites (all passing).}
-\label{tab:regression}
-\begin{tabular}{lcp{6.5cm}}
-\toprule
-\textbf{Suite} & \textbf{Tests} & \textbf{Scope} \\
-\midrule
-P5 governance rules & 6 & Selectors, boundary rules, cycle behavior \\
-P5 contracts & 4 & Breaking and non-breaking cases \\
-P5 MCP and REST & 4 & Governance delivery, tool invocation \\
-P5 ground-truth harness & 2 & Harness execution \\
-P4 enterprise & 22 & Federation, GitHub integration, MCP, telemetry \\
-Unit regression & 69 & Core subsystems \\
-OCR and CodeTurtle & 31 & Review, repair, relocation, OCR pipeline \\
-\midrule
-\textbf{Total Release Baseline} & \textbf{138} & Full regression gate (0 failures) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{Empirical Evaluation}
+\section{Evaluation}
 \label{sec:evaluation}
-We conduct an empirical evaluation of DevLensX to assess whether its decoupled evidence plane and independent verifier reliably distinguish verified facts from hallucinated or ungrounded claims in practice. We formulate three research questions:
 \begin{itemize}
-    \item \textbf{RQ1 (Verification Fidelity):} What is the False Rejection Rate (FRR) of the \texttt{ClaimVerifier} on genuine, ground-truth true positive findings?
-    \item \textbf{RQ2 (Precision Enhancement):} How effectively does deterministic claim verification improve precision and filter raw multi-agent false positives?
-    \item \textbf{RQ3 (Computational Efficiency):} What is the runtime latency across AST parsing, embedded property graph construction, and claim verification across repository scales?
+    \item \textbf{RQ1:} How often does the verifier accept claims that human annotators judge false?
+    \item \textbf{RQ2:} How often does it reject claims that annotators judge true?
+    \item \textbf{RQ3:} What share of model-written sentences can it check at all?
 \end{itemize}
 
-\subsection{Benchmark Subjects and Evaluation Corpus}
-We evaluate DevLensX across three mature, widely deployed open-source Java repositories representing distinct architectural scales:
-\begin{enumerate}
-    \item \textbf{Spring PetClinic:} A standard enterprise Spring Boot web application (48 Java files, 47 classes).
-    \item \textbf{MyBatis-3:} A high-performance Java SQL persistence framework (1,370 Java files).
-    \item \textbf{Apache Dubbo:} A high-throughput, distributed microservice RPC framework (4,032 Java files).
-\end{enumerate}
+\subsection{Frozen Verifier and Baseline}
+The verifier was frozen (tag \texttt{verifier-v1}, commit \texttt{1b7a0b3}) before the evaluation claims were collected. The baseline reconstructs the authors' earlier verifier, which accepted a claim if any relationship of any type linked the subject to the object.
 
-The evaluation corpus comprises a stratified sample of $N = 73$ findings across the multi-agent analysis layer (23 from Spring PetClinic, 25 from MyBatis-3, and 25 from Apache Dubbo). 
+\subsection{Subjects and Claim Collection}
+We use three third-party repositories at fixed commits: a Java web application (\texttt{jaygajera17/E-commerce-project-springBoot}, \texttt{5e74a46}), a TypeScript library (\texttt{sindresorhus/ky}, \texttt{1feef4d}) and a Python library (\texttt{pallets/click}, \texttt{fb0a8e1}). Claims were written by a local model, \texttt{qwen2.5-coder:1.5b}.
+\emph{Set~A} (149 sentences, temperature 0.3) keeps all deduplicated sentences from free-form answers. \emph{Set~B} (120 claims, temperature 0.2) was collected after we saw how few Set~A sentences could be parsed: the prompt asks for one \emph{subject verb object} line per claim using the supported verbs. Only blank lines, exact duplicates and prompt echoes were removed. The two sets are reported separately.
 
-\textbf{Ground-Truth Labeling Status:} For \textbf{Apache Dubbo} ($N=25$), manual ground-truth annotation was completed by code inspection: 12 findings were confirmed as genuine True Positives (TP), and 13 were identified as False Positives (FP) generated by heuristic over-triggering. For \textbf{Spring PetClinic} ($N=23$) and \textbf{MyBatis-3} ($N=25$), human ground-truth labels remain pending in the evaluation datasets; for these two repositories, we report the automated verification pass-rate, explicitly distinguishing verification pass-rate from precision.
+\subsection{Annotation}
+Two annotators independently label each sentence as true (1), false (0) or not checkable (x) by reading the source, without seeing verifier output. We report Cohen's $\kappa$ before disagreements are resolved jointly.
 
-\begin{table}[t]
-\centering
-\caption{Empirical Evaluation across Benchmark Repositories ($N=73$)}
-\label{tab:empirical_eval}
-\resizebox{\textwidth}{!}{
-\begin{tabular}{lcccccc}
-\toprule
-\textbf{Repository} & \textbf{Files} & \textbf{Sample ($N$)} & \textbf{Ground-Truth Status} & \textbf{Critic Passed / Rejected} & \textbf{Pass Rate} & \textbf{Verified Precision} \\
-\midrule
-Spring PetClinic & 48 & 23 & Pending Annotation & 23 / 0 & 100.0\% & N/A (Pending) \\
-MyBatis-3 & 1,370 & 25 & Pending Annotation & 23 / 2 & 92.0\% & N/A (Pending) \\
-Apache Dubbo & 4,032 & 25 & Labeled (12 TP / 13 FP) & 22 / 3 & 88.0\% & \textbf{54.5\%} (Raw: 48.0\%, $\Delta$ +6.5\%) \\
-\midrule
-\textbf{Total Corpus} & — & \textbf{73} & 1 Labeled / 2 Pending & \textbf{68 / 5} & \textbf{93.2\%} & — \\
-\bottomrule
-\end{tabular}
-}
-\end{table}
+\subsection{Scoring}
+A sentence counts as accepted by \texttt{verifier-v1} if at least one claim in it is verified and none is rejected or marked as a suggestion. Sentences labelled x are excluded from accuracy measures. We report precision, recall, F1, false rejection rate and unsupported acceptance rate with Wilson 95\% intervals, and McNemar's test against the baseline. Each is reported for all checkable sentences and, separately, for those that match the claim pattern, so that parsing failures are not confused with verification failures.
+
+\subsection{Results}
+Table~\ref{tab:coverage} shows parsing coverage, which does not depend on the human labels. No Python claim in Set~B matched the pattern, so this evaluation says nothing about verification accuracy on that Python repository for Set~B.
 
 \begin{table}[t]
 \centering
-\caption{Exact Execution Latency Recorded by Pipeline Stage (in milliseconds)}
-\label{tab:latency}
-\begin{tabular}{lrrrrr}
+\caption{Sentences matching the claim pattern, as written.}
+\label{tab:coverage}
+\begin{tabular}{lcc}
 \toprule
-\textbf{Repository} & \textbf{AST Parsing} & \textbf{Graph Build} & \textbf{Multi-Agent} & \textbf{Verification} & \textbf{Total Time} \\
+\textbf{Repository} & \textbf{Set A} & \textbf{Set B} \\
 \midrule
-Spring PetClinic & 856.5\,ms & 526.3\,ms & 232.3\,ms & 788.0\,ms & 2,403.2\,ms (2.4\,s) \\
-MyBatis-3 & 89,511.2\,ms & 8,867.3\,ms & 228.8\,ms & 2,616.4\,ms & 101,223.9\,ms (101.2\,s) \\
-Apache Dubbo & 226,184.6\,ms & 137,017.8\,ms & 264.8\,ms & 9,460.7\,ms & 372,928.4\,ms (372.9\,s) \\
+E-commerce (Java) & 13/50 & 19/40 \\
+ky (TypeScript) & 10/49 & 31/40 \\
+click (Python) & 15/50 & 0/40 \\
+\midrule
+Total & 38/149 & 50/120 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{RQ1: Verification Fidelity on Labeled Data}
-On the labeled Apache Dubbo benchmark, \texttt{ClaimVerifier} achieved a \textbf{0.0\% False Rejection Rate} ($0 / 12$ genuine true positives rejected). All 12 true positives---including genuine God classes (\texttt{URL} with 75 methods, \texttt{ExtensionLoader} with 62 methods) and verified high blast-radius components---met the evidence quorum and were correctly assigned \texttt{VERIFIED}.
-
-\subsection{RQ2: Precision Enhancement and Pruning}
-On Apache Dubbo, raw multi-agent reasoning exhibited a precision of $48.0\%$ ($12 / 25$). The verifier rejected 3 ungrounded claims belonging to two constant-class identifiers (\texttt{MetricsConstants} and \texttt{Constants}$\times$2) whose regex heuristics flagged string identifier names containing ``password'', ``secret'', or ``token'' as leaked credentials. By rejecting these 3 ungrounded claims, verified precision rose to \textbf{54.5\%} ($12 / 22$, a $+6.5$ percentage point gain). The remaining 10 false positives were not rejected because their target classes and files genuinely exist in the AST, satisfying the 50\% structural quorum.
-
-\subsection{RQ3: Computational Latency}
-As reported in Table~\ref{tab:latency}, one-time offline ingestion requires 2.4\,s on PetClinic, 101.2\,s ($\sim 1.7$\,min) on MyBatis-3, and 372.9\,s ($\sim 6.2$\,min) on Apache Dubbo, dominated by AST parsing and graph insertion over 4,000+ files. Once indexed, claim verification executes rapidly: 788\,ms for 23 claims on PetClinic (34.3\,ms/claim) and 9,461\,ms for 25 claims on Dubbo (378.4\,ms/claim).
-
-\subsection{Open Replication Package}
-The companion replication package contains the exact serialized JSON benchmark datasets (\texttt{eval\_dataset\_*.json}), containing every individual candidate finding, its evidence sub-object, the timing breakdown, and the verification script.
+\begin{table}[t]
+\centering
+\caption{Verification results (pending human annotation).}
+\label{tab:results}
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Set} & \textbf{Verifier} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{FRR} & \textbf{UAR} \\
+\midrule
+A & Baseline & -- & -- & -- & -- & -- \\
+A & verifier-v1 & -- & -- & -- & -- & -- \\
+B & Baseline & -- & -- & -- & -- & -- \\
+B & verifier-v1 & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Discussion}
 
 \subsection{Retrieval and Verification Decoupling}
-Retrieval and verification solve fundamentally different problems. Graph and vector retrieval improve the context available to a model, but neither determines whether a generated sentence is a repository fact. A separate verifier also clarifies failure behavior: retrieval can be incomplete and the model uncertain, yet unproven content still cannot carry the \texttt{VERIFIED} label.
+Retrieval and verification solve fundamentally different problems. Graph and vector retrieval improve the context available to a model, but neither determines whether a generated sentence is a repository fact. A separate verifier also clarifies failure behavior: retrieval can be incomplete and the model uncertain, and the label states only what the parsed relationships support.
 
 \subsection{Temporal Scope of Snapshots}
-Snapshots give claims temporal scope. \textit{``Class A calls method B''} holds relative to a specific source state. Binding evidence to a repository, run, and commit keeps a finding from silently changing meaning as the code evolves, and in federated checks lets producer and consumer move independently. Likewise, the graph establishes that a controller depends on a repository while the rule catalog decides whether that is a violation, providing a clearer audit trail than asking an LLM to infer both.
+Snapshots give claims temporal scope. \textit{``Class A calls method B''} holds relative to a specific source state. Binding analysis results to a repository, run, and commit helps keep a finding from silently changing meaning as the code evolves, and in federated checks lets producer and consumer move independently. Likewise, the graph establishes that a controller depends on a repository while the rule catalog decides whether that is a violation, providing a clearer audit trail than asking an LLM to infer both.
 
 \subsection{Operational Trade-offs}
-Dual retrieval requires more infrastructure than a vector-only assistant. A separate verification stage adds latency and implementation effort compared with displaying the model's answer directly. Initial ingestion over multi-thousand-file repositories requires several minutes offline, though incremental updates operate in sub-second time.
+Dual retrieval requires more infrastructure than a vector-only assistant. A separate verification stage adds latency and implementation effort compared with displaying the model's answer directly. We have not measured these costs in this study.
 
 \section{Limitations and Threats to Validity}
+\label{sec:limitations}
 \begin{itemize}
-    \item \textbf{Partial Ground-Truth Annotation:} While Apache Dubbo was fully annotated with ground-truth TP and FP labels, PetClinic and MyBatis-3 currently report automated critic pass-rates without complete double-blind manual gold labels.
-    \item \textbf{Inactive Static Analysis Engine (Semgrep):} In the 73-finding evaluation corpus, zero findings carried a Semgrep-confirmed category, capping maximum attainable evidence scores at 75\% on that historical run. The current platform now integrates \texttt{ast-grep} as a deterministic fallback static analyzer when Semgrep is unavailable.
-    \item \textbf{Upstream Graph Engine Archival (K\`uzu $\rightarrow$ LadybugDB):} Upstream K\`uzu (\texttt{0.11.3}) was archived in October~2025 following acquisition and no longer receives security patches. Production deployments should migrate to an actively maintained Cypher-compatible columnar fork such as LadybugDB (already adopted by comparable tools such as GitNexus).
-    \item \textbf{Plausibility vs. Exact Quantity Extraction:} The current AST verifier checks symbol existence and threshold plausibility rather than parsing exact quantities asserted in natural-language prose. For example, for maintainability claims regarding class method counts, the verifier checks whether the number of declared methods exceeds a baseline complexity threshold ($>15$), rather than extracting and comparing the exact count stated in the claim text. A claim asserting an incorrect exact number can therefore still pass if the class satisfies the threshold.
-    \item \textbf{Subject Language and Ecosystem Scope:} Our empirical benchmark evaluated three Java repositories. While DevLensX provides URM adapters for Python, TypeScript, and Go, cross-language benchmark validation remains ongoing.
-    \item \textbf{Per-Symbol Snapshot Metadata in Running App:} Although the wiki verifier call passes \texttt{repository\_id} and \texttt{repo\_root}, parsed symbols do not currently embed a per-symbol \texttt{repository\_id} field. Consequently, the paper does not claim that every claim evaluated in the running web application checks per-symbol snapshot identity.
-    \item \textbf{Constructor Parameter Heuristic for \texttt{INJECTS}:} The Java adapter treats every non-primitive constructor parameter as an \texttt{INJECTS} dependency, which can over-classify ordinary data or value classes whose constructors accept non-DI domain objects.
-    \item \textbf{Syntactic Parsing Boundaries:} The URM is constructed from static syntax trees. Reflection, dynamic proxies, dependency injection resolved at runtime, generated code, and dynamic dispatch produce relationships absent from the graph; true claims regarding them cannot receive \texttt{VERIFIED} and are downgraded to \texttt{AI\_SUGGESTION}.
-    \item \textbf{Runtime Traffic Blind Spots:} Contract verification covers interface facts visible in the analyzed snapshots and does not capture dynamic runtime traffic or undocumented consumer clients.
+    \item \textbf{Narrow claim language:} only eleven verbs in a fixed word order are checked. Backticks and other formatting can prevent a match.
+    \item \textbf{Parser completeness:} the verifier is only as good as the extracted relationships. Static parsing misses reflection, runtime injection, dynamic dispatch and some uses inside method bodies, so true claims can be rejected.
+    \item \textbf{Name matching:} symbols are matched by short name, so different symbols with the same name can be confused.
+    \item \textbf{Injection heuristic:} the Java adapter treats non-primitive constructor parameters as injected dependencies, which can over-count.
+    \item \textbf{Snapshot metadata:} parsed symbols do not carry a per-symbol repository identifier.
+    \item \textbf{Small evaluation:} three repositories, one small model, one collection run per set. Set~B's prompt was shaped by the verifier's pattern and favours it.
+    \item \textbf{Weak baseline:} the baseline is the authors' earlier verifier, not an external system.
+    \item \textbf{Graph engine:} the K\`uzu project was archived in October~2025.
 \end{itemize}
 
 \section{Conclusion}
-DevLensX contributes a systems boundary rather than a new machine learning model: deterministic repository evidence is kept strictly separate from probabilistic reasoning, and every claim shown as verified is tied to an immutable evidence reference in one identified repository snapshot. The same identity and evidence model extends from retrieval and review to federated contract checking and declarative architectural governance. 
-
-We have presented the design, its invariants, and its implementation, and reported empirical validation on Apache Dubbo (0.0\% False Rejection Rate, $+6.5\%$ precision gain) alongside pass-rate characterization across a 73-finding evaluation corpus. Future work includes complete multi-annotator ground-truth labeling, cross-language evaluation, incremental change auditing, and automated rule catalog synthesis.
+DevLensX separates what a language model says about a repository from what a deterministic check can confirm. Only claims that match typed relationships extracted from the source are marked verified, and unchecked text is shown as such. \textbf{[Findings to be added after annotation.]} Future work includes a wider claim language, better relationship extraction, and evaluation with more repositories and models.
 
 \subsubsection*{Disclosure of AI Assistance}
 Generative AI tools were used to assist with drafting and language editing of this manuscript. The authors reviewed and edited all content and take full responsibility for the integrity and claims of this publication.
