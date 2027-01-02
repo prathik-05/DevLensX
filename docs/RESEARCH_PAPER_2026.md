@@ -1,3 +1,5 @@
+> **Outdated draft. Do not submit or quote.** Its results and verifier description do not match the current code. Use devlensx_final_submission_lnns.tex.
+
 > **⚠️ OUTDATED DRAFT — DO NOT SUBMIT.** Superseded by `docs/devlensx_final_submission_lnns.tex`. Contains outdated citations and pre-fix verifier claims.
 
 # DevLensX: An Evidence-Grounded Architecture for Repository Intelligence with Snapshot-Bound Verification, Architectural Governance, and Native Context Ingestion
