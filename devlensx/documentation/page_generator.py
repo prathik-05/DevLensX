@@ -442,13 +442,14 @@ class DocumentationPageGenerator:
         
         blueprints = []
         for p in doc_tree.pages:
+            p_scope = getattr(p, "evidence_scope", None)
             blueprints.append({
                 "id": getattr(p, "id", getattr(p, "page_id", "page")),
                 "title": getattr(p, "title", "Documentation Page"),
                 "purpose": getattr(p, "purpose", ""),
                 "type": p.page_type.value if hasattr(p.page_type, "value") else str(p.page_type),
-                "target_symbols": getattr(p, "related_symbols", getattr(p, "target_symbols", [])),
-                "target_files": getattr(p, "related_files", getattr(p, "target_files", [])),
+                "target_symbols": list(getattr(p_scope, "relevant_symbols", []) or []) if p_scope else [],
+                "target_files": list(getattr(p_scope, "relevant_files", []) or []) if p_scope else [],
             })
 
         if not blueprints:

@@ -168,9 +168,9 @@ def test_deepwiki_conditional_page_synthesis(sample_snapshot: SnapshotRecord, sa
     # Check overview page content
     overview = next(p for p in pages if p.id == "overview")
     assert "sample-service" in overview.sections[0].content
-    # Overview has no explicit target_files/symbols, so fallback symbols are not reused as Verified claims.
-    assert overview.status == PageStatus.INSUFFICIENT_EVIDENCE
-    assert overview.verification_summary["verified"] == 0
+    # Overview now receives its planned evidence_scope files/symbols and verifies scoped claims.
+    assert overview.status in (PageStatus.VERIFIED, PageStatus.PARTIALLY_VERIFIED, PageStatus.VERIFIED_WITH_SUGGESTIONS)
+    assert overview.verification_summary["verified"] >= 1
 
     # Check architecture page has diagram attached
     arch_page = next((p for p in pages if p.id in ("core_architecture", "architecture")), None)
