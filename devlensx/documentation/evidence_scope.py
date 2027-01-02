@@ -5,11 +5,20 @@ Constructs the bounded evidence package provided to a documentation page generat
 Ensures the generator operates strictly within evidenced repository bounds.
 """
 
+import re
 from typing import List, Dict, Any, Optional
 from pathlib import Path
 
 from devlensx.evidence.models import EvidenceRef, EvidenceType, SnapshotRecord
 from devlensx.documentation.models import EvidenceScope
+from devlensx.understanding.profiling.repository_profiler import is_test_file_or_symbol
+
+_SYMBOL_ID_RE = re.compile(r"^[a-z]{2,10}_(.+)_\d+$")
+
+
+def _exact_symbol_name(raw: Any) -> str:
+    m = _SYMBOL_ID_RE.match(str(raw or ""))
+    return m.group(1) if m else str(raw or "")
 
 
 class EvidenceScopeBuilder:
@@ -34,8 +43,12 @@ class EvidenceScopeBuilder:
 
         target_files = page_blueprint.get("target_files", [])
         target_symbols = page_blueprint.get("target_symbols", [])
+        is_testing_page = (
+            page_id.lower() == "testing"
+            or str(page_blueprint.get("type", "")).lower() == "testing"
+        )
 
-        # 1. Filter Symbols
+        # 1. Filter Symbols (exclude test files on every page except testing)
         matched_symbols: List[Dict[str, Any]] = []
         if target_files:
             norm_targets = [f.replace("\\", "/").lower() for f in target_files]
@@ -49,13 +62,25 @@ class EvidenceScopeBuilder:
             # No target files or symbols: do not reuse generic fallback symbols as page claims.
             matched_symbols = []
 
-        # 2. Filter Relationships
-        symbol_names = set(c["name"] for c in matched_symbols)
+        if not is_testing_page:
+            matched_symbols = [
+                c for c in matched_symbols
+                if not is_test_file_or_symbol(str(c.get("file") or ""))
+            ]
+
+        # 2. Filter Relationships by exact symbol name (not substring)
+        symbol_names = {c["name"] for c in matched_symbols if c.get("name")}
+        test_symbol_names = set() if is_testing_page else {
+            c["name"] for c in all_classes
+            if c.get("name") and is_test_file_or_symbol(str(c.get("file") or ""))
+        }
         matched_relationships: List[Dict[str, Any]] = []
         for r in all_relationships:
-            src = str(r.get("source", ""))
-            tgt = str(r.get("target", ""))
-            if any(s in src or s in tgt for s in symbol_names):
+            src_name = _exact_symbol_name(r.get("source"))
+            tgt_name = _exact_symbol_name(r.get("target"))
+            if not is_testing_page and (src_name in test_symbol_names or tgt_name in test_symbol_names):
+                continue
+            if src_name in symbol_names or tgt_name in symbol_names:
                 matched_relationships.append(r)
 
         # 3. Filter Endpoints

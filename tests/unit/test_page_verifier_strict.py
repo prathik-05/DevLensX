@@ -97,3 +97,44 @@ def test_planned_page_uses_only_its_own_evidence_scope(monkeypatch):
     assert by_id["p_empty"].sections[0].claims == []
     assert by_id["p_empty"].status == PageStatus.INSUFFICIENT_EVIDENCE
 
+
+def test_non_testing_page_excludes_test_files_and_claims():
+    from devlensx.documentation.evidence_scope import EvidenceScopeBuilder
+
+    classes = [
+        {"name": "Owner", "kind": "class", "file": "src/main/java/Owner.java", "line_start": 1, "line_end": 10},
+        {"name": "OwnerTests", "kind": "class", "file": "src/test/java/OwnerTests.java", "line_start": 1, "line_end": 20},
+    ]
+    rels = [
+        {"source": "java_OwnerTests_1", "target": "Owner", "type": "DEPENDS_ON"},
+        {"source": "Owner", "target": "Person", "type": "EXTENDS"},
+    ]
+    model = {"classes": classes, "relationships": rels}
+    bp = {"target_files": ["src/main/java/Owner.java", "src/test/java/OwnerTests.java"]}
+
+    non_test_scope = EvidenceScopeBuilder.build_scope("project_structure", bp, SNAP, model)
+    assert [c["name"] for c in non_test_scope.symbols] == ["Owner"]
+    assert [(r["source"], r["target"]) for r in non_test_scope.relationships] == [("Owner", "Person")]
+
+    testing_scope = EvidenceScopeBuilder.build_scope("testing", bp, SNAP, model)
+    assert {c["name"] for c in testing_scope.symbols} == {"Owner", "OwnerTests"}
+    assert len(testing_scope.relationships) == 2
+
+
+def test_relationships_match_exact_symbol_name_not_substring():
+    from devlensx.documentation.evidence_scope import EvidenceScopeBuilder
+
+    classes = [
+        {"name": "Owner", "kind": "class", "file": "src/main/java/Owner.java", "line_start": 1, "line_end": 10},
+        {"name": "OwnerRepository", "kind": "interface", "file": "src/main/java/OwnerRepository.java", "line_start": 1, "line_end": 10},
+    ]
+    rels = [
+        {"source": "java_Owner_1", "target": "Person", "type": "EXTENDS"},
+        {"source": "java_OwnerController_1", "target": "OwnerRepository", "type": "INJECTS"},
+    ]
+    model = {"classes": classes, "relationships": rels}
+    scope = EvidenceScopeBuilder.build_scope("symbol-owner", {"target_files": ["src/main/java/Owner.java"]}, SNAP, model)
+
+    assert [(r["source"], r["target"]) for r in scope.relationships] == [("java_Owner_1", "Person")]
+
+
